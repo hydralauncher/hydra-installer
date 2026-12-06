@@ -34,6 +34,9 @@ impl Entry {
 fn bad(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
+fn cancelled() -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, "cancelled")
+}
 fn u16_at(b: &[u8], i: usize) -> u16 {
     u16::from_le_bytes([b[i], b[i + 1]])
 }
@@ -152,7 +155,8 @@ pub fn safe_path(name: &str) -> Option<PathBuf> {
 }
 
 /// Unpacks `zip` into `dest`, reporting `(unpacked, total)` bytes. Returns
-/// early with `Interrupted` once `cancel` is set.
+/// early with `Interrupted` once `cancel` is set, also in the middle of an
+/// entry: a large file is not written to its end first.
 pub fn extract(
     zip: &Path,
     dest: &Path,
@@ -167,7 +171,7 @@ pub fn extract(
     let mut output = vec![0; CHUNK];
     for entry in &list {
         if cancel.load(Ordering::Relaxed) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            return Err(cancelled());
         }
         let relative = safe_path(&entry.name)
             .ok_or_else(|| bad(format!("unsafe path in the zip: {}", entry.name)))?;
@@ -191,8 +195,8 @@ pub fn extract(
         let mut writer = File::create(&out)?;
         let mut data = (&mut file).take(entry.compressed);
         let written = match entry.method {
-            0 => io::copy(&mut data, &mut writer)?,
-            8 => inflate_to(&mut data, &mut writer, &mut input, &mut output)?,
+            0 => copy_to(&mut data, &mut writer, &mut input, cancel)?,
+            8 => inflate_to(&mut data, &mut writer, &mut input, &mut output, cancel)?,
             m => return Err(bad(format!("unsupported compression {m}: {}", entry.name))),
         };
         if written != entry.size {
@@ -205,15 +209,40 @@ pub fn extract(
     Ok(())
 }
 
+/// Copies a stored entry, a chunk at a time, until `cancel` is set.
+fn copy_to(
+    data: &mut impl Read,
+    writer: &mut impl Write,
+    buffer: &mut [u8],
+    cancel: &AtomicBool,
+) -> io::Result<u64> {
+    let mut written = 0;
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(cancelled());
+        }
+        let n = data.read(buffer)?;
+        if n == 0 {
+            return Ok(written);
+        }
+        writer.write_all(&buffer[..n])?;
+        written += n as u64;
+    }
+}
+/// Inflates a deflated entry, a chunk at a time, until `cancel` is set.
 fn inflate_to(
     data: &mut impl Read,
     writer: &mut impl Write,
     input: &mut [u8],
     output: &mut [u8],
+    cancel: &AtomicBool,
 ) -> io::Result<u64> {
     let mut state = InflateState::new_boxed(DataFormat::Raw);
     let (mut start, mut end, mut written) = (0, 0, 0u64);
     loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(cancelled());
+        }
         if start == end {
             end = data.read(input)?;
             start = 0;
@@ -314,6 +343,36 @@ mod tests {
         );
         assert_eq!(last, (300_010, 300_010));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn stops_inside_an_entry_when_cancelled() {
+        /// Hands out a little at a time, and cancels on the first read.
+        struct Trip<'a>(&'a [u8], &'a AtomicBool);
+        impl Read for Trip<'_> {
+            fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+                self.1.store(true, Ordering::Relaxed);
+                let n = b.len().min(1024).min(self.0.len());
+                b[..n].copy_from_slice(&self.0[..n]);
+                self.0 = &self.0[n..];
+                Ok(n)
+            }
+        }
+        let big: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let packed = miniz_oxide::deflate::compress_to_vec(&big, 6);
+        let (mut input, mut output) = (vec![0; CHUNK], vec![0; CHUNK]);
+        for deflated in [false, true] {
+            let cancel = AtomicBool::new(false);
+            let mut out = Vec::new();
+            let result = if deflated {
+                let mut data = Trip(&packed, &cancel);
+                inflate_to(&mut data, &mut out, &mut input, &mut output, &cancel)
+            } else {
+                copy_to(&mut Trip(&big, &cancel), &mut out, &mut input, &cancel)
+            };
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
+            assert!(out.len() < big.len(), "{deflated}: {}", out.len());
+        }
     }
 
     #[test]

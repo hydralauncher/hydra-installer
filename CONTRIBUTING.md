@@ -132,6 +132,14 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   first; an existing install is renamed aside only once the new one is complete, and
   put back if the swap fails (usually because Hydra is open). `Hydra Neo.lnk`
   shortcuts on the desktop and in the Start menu point at `Hydra Neo.exe`.
+- An install and an uninstall never interleave (`platform::Lock`): each holds
+  `Hydra Neo.lock` in the programs folder, a file only one process can have open and
+  that Windows deletes when its holder closes it or dies. The install holds it from
+  the swap until the shortcuts and the installed-apps entry are written; the
+  uninstall, for all it removes. Each waits up to 30 seconds for the other.
+- A swap that was interrupted between its two renames (a crash, a power cut) leaves no
+  `Hydra Neo` folder, only its `.old-*` copy. The next start puts the newest complete
+  copy back (`platform::recover`) before it sweeps leftovers.
 - The installer copies itself into the app folder as `Uninstall Hydra.exe` and
   lists Hydra Neo under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\HydraNeo`
   (name, icon, folder, size, `UninstallString` and `QuietUninstallString`; no version,
@@ -147,7 +155,9 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   (`platform::sweep`): `HydraInstaller-uninstall-*` copies at once (a copy that is
   still running can't be deleted), and, once a day old, `HydraInstaller-download-*`
   and `HydraInstaller-assets-*` folders in Temp and interrupted `Hydra Neo.partial-*`,
-  `.old-*` and `.removing-*` folders in the programs folder.
+  `.old-*` and `.removing-*` folders in the programs folder. The programs folder is
+  skipped while an install or an uninstall holds the lock. An uninstall also deletes
+  `.old-*` copies, so none is put back afterwards.
 - The installer starts only two programs: Hydra Neo (ShellExecuteEx, from All done)
   and its own uninstaller copy (CreateProcessW). It never starts `cmd` or any other
   console program, so no console window can appear.
@@ -176,7 +186,8 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   The Install button becomes Try again, and cleanup failures add Install anyway, which
   unticks the cleanup option and starts.
 - Closing while installing hides the window and cancels the worker, which removes its
-  download and unpacked files; an existing install stays as it was. The process
+  download and unpacked files; an existing install stays as it was. Unpacking stops
+  within a 64 KiB chunk, also in the middle of a large file. The process
   finishes when any pending WinHTTP operation returns (30-second I/O timeout). If Hydra
   fails to open from All done, Try again opens it again.
 - Tab and Shift+Tab navigate; Enter and Space activate; Escape clears the focus.

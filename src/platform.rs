@@ -221,6 +221,49 @@ pub const PUBLISHER: &str = "Los Broxas";
 /// This installer, copied into the app folder, is what removes Hydra Neo.
 /// Neo's updater replaces only the files its releases contain, so it stays.
 pub const UNINSTALLER: &str = "Uninstall Hydra.exe";
+/// How long an install or an uninstall waits for the other one to finish.
+pub const LOCK_PATIENCE: Duration = Duration::from_secs(30);
+
+/// Held while an install or an uninstall changes `Programs\Hydra Neo`, its
+/// shortcuts and its installed-apps entry, so the two never interleave. It is
+/// a file in the programs folder that only one process can have open at a
+/// time; Windows deletes it when the holder closes it or dies.
+#[derive(Debug)]
+pub struct Lock {
+    _file: std::fs::File,
+}
+impl Lock {
+    /// Waits up to `patience` for the lock, or until `cancel` is set.
+    pub fn acquire(programs: &Path, patience: Duration, cancel: &AtomicBool) -> io::Result<Lock> {
+        use std::os::windows::fs::OpenOptionsExt;
+        // GENERIC_WRITE | DELETE, and FILE_FLAG_DELETE_ON_CLOSE.
+        const ACCESS: u32 = 0x4000_0000 | 0x0001_0000;
+        const DELETE_ON_CLOSE: u32 = 0x0400_0000;
+        let path = programs.join(format!("{APP_NAME}.lock"));
+        let start = Instant::now();
+        loop {
+            let opened = std::fs::OpenOptions::new()
+                .write(true)
+                .access_mode(ACCESS)
+                .create(true)
+                .share_mode(0)
+                .custom_flags(DELETE_ON_CLOSE)
+                .open(&path);
+            // Held by someone else: a sharing violation, or access denied
+            // while Windows is still deleting the last holder's file.
+            let busy = |e: &io::Error| matches!(e.raw_os_error(), Some(5 | 32));
+            match opened {
+                Ok(file) => return Ok(Lock { _file: file }),
+                Err(e) if !busy(&e) => return Err(e),
+                Err(_) if cancel.load(Ordering::Relaxed) => {
+                    return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"))
+                }
+                Err(e) if start.elapsed() >= patience => return Err(e),
+                Err(_) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+    }
+}
 
 /// The build to install, from hydra-api's release feed.
 pub fn latest() -> std::result::Result<Package, Failure> {
@@ -591,7 +634,9 @@ pub fn install(tx: Sender<Event>, cleanup: bool, cancel: Arc<AtomicBool>, cache:
                 check_cancel()?;
                 let mut last = Instant::now() - Duration::from_secs(1);
                 let programs = programs_dir().map_err(|e| Failure::new(Kind::FileError, e))?;
-                let app = deploy(&kept.zip, &programs, &cancel, |done, total| {
+                // The lock is held until the shortcuts and the installed-apps
+                // entry are written, so an uninstall can't run in between.
+                let (app, _lock) = deploy(&kept.zip, &programs, &cancel, |done, total| {
                     if last.elapsed() >= Duration::from_millis(100) || done == total {
                         let _ = tx.send(Event::Unpacking(done, total));
                         last = Instant::now();
@@ -776,13 +821,14 @@ fn app_root(dir: &Path) -> Option<PathBuf> {
 /// Unpacks the verified zip beside `programs\Hydra Neo`, then swaps it in.
 /// A previous install is replaced only once the new one is complete; if the
 /// swap fails (Hydra is open), the previous install is put back. Returns the
-/// installed executable.
+/// installed executable and the lock the swap was made under, for the caller
+/// to hold while it finishes the install.
 fn deploy(
     zip: &Path,
     programs: &Path,
     cancel: &AtomicBool,
     progress: impl FnMut(u64, u64),
-) -> std::result::Result<PathBuf, Failure> {
+) -> std::result::Result<(PathBuf, Lock), Failure> {
     let disk = |e: io::Error| Failure::new(model::disk_kind(&e), e);
     std::fs::create_dir_all(programs).map_err(disk)?;
     let id = unsafe { CoCreateGuid().map_err(|e| Failure::new(Kind::Unknown, e))? };
@@ -800,7 +846,14 @@ fn deploy(
         if cancel.load(Ordering::Relaxed) {
             return Err(Failure::new(Kind::Cancelled, "Installation cancelled"));
         }
-        let previous = programs.join(format!("{APP_NAME}.old-{id:?}"));
+        let lock = Lock::acquire(programs, LOCK_PATIENCE, cancel).map_err(|e| match e.kind() {
+            io::ErrorKind::Interrupted => Failure::new(Kind::Cancelled, e),
+            _ => Failure::new(
+                Kind::InstallFailed,
+                format!("Another install or uninstall is still running: {e}"),
+            ),
+        })?;
+        let previous = programs.join(format!("{APP_NAME}{BACKUP}{id:?}"));
         let replacing = target.exists();
         let in_use =
             |e: io::Error| Failure::new(Kind::InstallFailed, format!("{}: {e}", target.display()));
@@ -816,7 +869,7 @@ fn deploy(
         if replacing {
             let _ = std::fs::remove_dir_all(&previous);
         }
-        Ok(target.join(APP_EXE))
+        Ok((target.join(APP_EXE), lock))
     })();
     let _ = std::fs::remove_dir_all(&staging);
     result
@@ -847,7 +900,31 @@ const TEMP_LEFTOVERS: [&str; 3] = [
 ];
 /// Folder name prefixes an interrupted install or uninstall leaves beside
 /// `Programs\Hydra Neo`.
-const PROGRAM_LEFTOVERS: [&str; 3] = [".partial-", ".old-", ".removing-"];
+const PROGRAM_LEFTOVERS: [&str; 3] = [".partial-", BACKUP, ".removing-"];
+/// The previous install, moved aside while the new one is swapped in.
+pub const BACKUP: &str = ".old-";
+
+/// Puts back the install an interrupted swap moved aside. A swap that
+/// stopped between its two renames (a crash, the power) leaves no
+/// `Programs\Hydra Neo`, only its `.old-*` copy: the newest complete one
+/// becomes the app again. Call it under the [`Lock`].
+fn recover(programs: &Path) {
+    let target = programs.join(APP_NAME);
+    if target.exists() {
+        return;
+    }
+    let prefix = format!("{APP_NAME}{BACKUP}");
+    let backup = std::fs::read_dir(programs)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(&prefix))
+        .filter(|e| e.path().join(APP_EXE).is_file())
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
+    if let Some(backup) = backup {
+        let _ = std::fs::rename(backup.path(), &target);
+    }
+}
 
 /// Deletes what earlier runs left behind, in Temp and in the programs folder.
 pub fn sweep() {
@@ -864,7 +941,9 @@ pub fn sweep() {
 }
 /// The sweep, for any folders. Folders of a run that may still be going
 /// (younger than `min_age`) are kept, as is `keep`; an uninstaller copy that is
-/// still running can't be deleted, so it stays too.
+/// still running can't be deleted, so it stays too. The programs folder is
+/// left alone while an install or an uninstall holds its [`Lock`]; otherwise
+/// an interrupted swap is undone before its leftovers go.
 fn sweep_in(temp: &Path, programs: Option<&Path>, keep: Option<&Path>, min_age: Duration) {
     let old = |path: &Path| {
         std::fs::metadata(path)
@@ -884,7 +963,10 @@ fn sweep_in(temp: &Path, programs: Option<&Path>, keep: Option<&Path>, min_age: 
             doomed.push(path);
         }
     }
-    if let Some(programs) = programs {
+    let lock =
+        programs.and_then(|dir| Lock::acquire(dir, Duration::ZERO, &AtomicBool::new(false)).ok());
+    if let (Some(programs), Some(_)) = (programs, &lock) {
+        recover(programs);
         for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
@@ -1020,7 +1102,8 @@ mod tests {
         let cancel = AtomicBool::new(false);
         std::fs::write(dir.join("v1.zip"), package(b"v1")).unwrap();
         std::fs::write(dir.join("v2.zip"), package(b"v2")).unwrap();
-        let app = deploy(&dir.join("v1.zip"), &programs, &cancel, |_, _| {}).unwrap();
+        let deployed = deploy(&dir.join("v1.zip"), &programs, &cancel, |_, _| {});
+        let app = deployed.unwrap().0;
         assert_eq!(app, programs.join(APP_NAME).join(APP_EXE));
         assert_eq!(std::fs::read(&app).unwrap(), b"v1");
         std::fs::write(programs.join(APP_NAME).join("stale.dll"), b"old").unwrap();
@@ -1036,12 +1119,57 @@ mod tests {
             assert_eq!(failure.kind, Kind::InstallFailed);
             assert_eq!(std::fs::read(&app).unwrap(), b"v1");
         }
-        deploy(&dir.join("v2.zip"), &programs, &cancel, |_, _| {}).unwrap();
+        // While an uninstall (or another install) holds the lock, it waits,
+        // and a closing window ends the wait.
+        {
+            let _held = Lock::acquire(&programs, Duration::ZERO, &cancel).unwrap();
+            let closing = AtomicBool::new(true);
+            let failure = deploy(&dir.join("v2.zip"), &programs, &closing, |_, _| {});
+            assert_eq!(failure.err().map(|e| e.kind), Some(Kind::Cancelled));
+            assert_eq!(std::fs::read(&app).unwrap(), b"v1");
+        }
+        let (_, lock) = deploy(&dir.join("v2.zip"), &programs, &cancel, |_, _| {}).unwrap();
         assert_eq!(std::fs::read(&app).unwrap(), b"v2");
         assert!(!programs.join(APP_NAME).join("stale.dll").exists());
+        // The caller still holds the lock, for the shortcuts and the entry.
+        assert!(Lock::acquire(&programs, Duration::ZERO, &cancel).is_err());
+        drop(lock);
         // Nothing but the app folder is left in Programs.
         assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn restores_an_install_an_interrupted_swap_moved_aside() {
+        let root = temporary_dir("recover-test").unwrap();
+        let (temp, programs) = (root.join("Temp"), root.join("Programs"));
+        let app = programs.join(APP_NAME);
+        let backup = programs.join(format!("{APP_NAME}{BACKUP}{{A}}"));
+        let emptied = programs.join(format!("{APP_NAME}{BACKUP}{{B}}"));
+        let staging = programs.join(format!("{APP_NAME}.partial-{{A}}"));
+        std::fs::create_dir_all(&temp).unwrap();
+        for dir in [&backup, &emptied, &staging] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(backup.join(APP_EXE), b"v1").unwrap();
+        let never = AtomicBool::new(false);
+        // Not while an install or an uninstall is at work there.
+        {
+            let _held = Lock::acquire(&programs, Duration::ZERO, &never).unwrap();
+            sweep_in(&temp, Some(&programs), None, Duration::ZERO);
+            assert!(backup.exists() && emptied.exists() && staging.exists());
+            assert!(!app.exists());
+        }
+        // The complete copy is the app again; the other leftovers go.
+        sweep_in(&temp, Some(&programs), None, Duration::ZERO);
+        assert_eq!(std::fs::read(app.join(APP_EXE)).unwrap(), b"v1");
+        assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 1);
+        // With the app in place, a copy is only a leftover.
+        std::fs::create_dir_all(&backup).unwrap();
+        std::fs::write(backup.join(APP_EXE), b"v0").unwrap();
+        sweep_in(&temp, Some(&programs), None, Duration::ZERO);
+        assert_eq!(std::fs::read(app.join(APP_EXE)).unwrap(), b"v1");
+        assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 1);
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn writes_shortcuts() {
@@ -1148,8 +1276,8 @@ mod tests {
             |_| {},
         )
         .unwrap();
-        let app = deploy(&zip, &dir.join("Programs"), &cancel, |_, _| {}).unwrap();
-        assert!(app.is_file());
+        let deployed = deploy(&zip, &dir.join("Programs"), &cancel, |_, _| {});
+        assert!(deployed.unwrap().0.is_file());
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]

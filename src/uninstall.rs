@@ -8,8 +8,11 @@
 //! so it stays in Temp until the next installer or uninstaller run sweeps it
 //! (`platform::sweep`), or Windows cleans Temp: no shell command involved.
 //! `--quiet` skips every dialog (the entry's `QuietUninstallString`).
-use crate::platform::{self, wide, APP_NAME, UNINSTALL_KEY};
-use std::path::{Path, PathBuf};
+use crate::platform::{self, wide, Lock, APP_NAME, BACKUP, LOCK_PATIENCE, UNINSTALL_KEY};
+use std::{
+    path::{Path, PathBuf},
+    sync::atomic::AtomicBool,
+};
 use windows::{
     core::*,
     Win32::{
@@ -28,7 +31,8 @@ use windows::{
 
 #[derive(Debug, PartialEq)]
 pub enum Problem {
-    /// The app folder can't be moved: Hydra is open. Nothing was removed.
+    /// The app folder can't be moved: Hydra is open, or an install is still
+    /// running. Nothing was removed.
     InUse(String),
     /// Removed, but some of the folder's files stayed behind.
     Leftovers(String),
@@ -36,12 +40,16 @@ pub enum Problem {
 
 /// Removes Hydra Neo from `programs`, its shortcut from each of `link_dirs`
 /// and its installed-apps entry `key`. The folder is renamed aside first, so
-/// while Hydra is open nothing changes at all.
+/// while Hydra is open nothing changes at all. It all happens under the
+/// install [`Lock`], so an install can't put a new app in place halfway
+/// through and lose its shortcuts and its entry.
 pub fn remove(
     programs: &Path,
     link_dirs: &[PathBuf],
     key: &str,
 ) -> std::result::Result<(), Problem> {
+    let _lock = Lock::acquire(programs, LOCK_PATIENCE, &AtomicBool::new(false))
+        .map_err(|e| Problem::InUse(format!("An install is still running: {e}")))?;
     let dir = programs.join(APP_NAME);
     let mut leftovers = None;
     if dir.exists() {
@@ -51,6 +59,14 @@ pub fn remove(
             .map_err(|e| Problem::InUse(format!("{}: {e}", dir.display())))?;
         if let Err(e) = std::fs::remove_dir_all(&doomed) {
             leftovers = Some(format!("{}: {e}", doomed.display()));
+        }
+    }
+    // Copies an interrupted install left: the next installer start would
+    // otherwise put one back as the app (`platform::sweep`).
+    let backup = format!("{APP_NAME}{BACKUP}");
+    for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&backup) {
+            let _ = std::fs::remove_dir_all(entry.path());
         }
     }
     for folder in link_dirs {
@@ -196,6 +212,9 @@ mod tests {
         std::fs::write(app_dir.join(APP_EXE), b"MZ").unwrap();
         std::fs::write(root.join("uninstaller.exe"), b"MZ uninstaller").unwrap();
         std::fs::write(links.join(format!("{APP_NAME}.lnk")), b"link").unwrap();
+        let backup = programs.join(format!("{APP_NAME}{BACKUP}{{A}}"));
+        std::fs::create_dir_all(&backup).unwrap();
+        std::fs::write(backup.join(APP_EXE), b"MZ").unwrap();
         let id = unsafe { CoCreateGuid().unwrap() };
         let key = format!(r"Software\HydraInstallerTest-{id:?}");
         register(&app_dir.join(APP_EXE), &root.join("uninstaller.exe"), &key).unwrap();
@@ -220,6 +239,7 @@ mod tests {
             assert!(app_dir.join(APP_EXE).exists());
             assert!(links.join(format!("{APP_NAME}.lnk")).exists());
             assert!(read(&key, "DisplayName").is_some());
+            assert!(backup.exists());
         }
         remove(&programs, std::slice::from_ref(&links), &key).unwrap();
         assert!(!app_dir.exists());
