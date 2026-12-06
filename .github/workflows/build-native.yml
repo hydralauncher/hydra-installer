@@ -35,11 +35,33 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+      # Signed build provenance: proves the release file came from this workflow.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: hydra-installer-windows-x64
           path: release
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/hydra-installer.exe
+      - name: Checksum
+        id: checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash release/hydra-installer.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  hydra-installer.exe" | Out-File -Encoding ascii -NoNewline release/hydra-installer.exe.sha256
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - uses: softprops/action-gh-release@v2
         with:
-          files: release/hydra-installer.exe
+          files: |
+            release/hydra-installer.exe
+            release/hydra-installer.exe.sha256
+          append_body: true
+          body: |
+
+            **SHA-256** of `hydra-installer.exe`: `${{ steps.checksum.outputs.sha256 }}`
+
+            Check that a downloaded copy was built by this repository's CI:
+            `gh attestation verify hydra-installer.exe --repo ${{ github.repository }}`

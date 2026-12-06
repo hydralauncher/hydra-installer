@@ -1,18 +1,23 @@
 {
   "title": {
     "downloading": "Descargando Hydra",
-    "ready": "Listo para Instalar",
-    "default": "Hydra Launcher"
+    "installing": "Instalando Hydra",
+    "done": "Todo listo",
+    "default": "Hydra"
   },
   "description": "Necesitamos descargar algunos componentes adicionales para asegurar que todo funcione correctamente.",
   "startDownload": "Instalar Hydra",
-  "runInstaller": "Ejecutar Instalador",
-  "downloadCompleteMessage": "¡Descarga completa! Haz clic abajo para ejecutar el instalador.",
-  "replayAnimation": "Repetir Animación",
+  "doneMessage": "Hydra está instalado. Encontrarás el acceso directo en tu escritorio.",
+  "openHydra": "Abrir Hydra",
   "deletePreviousInstallation": "Eliminar contenido de instalaciones anteriores",
-  "selectLanguage": "Seleccionar idioma",
   "tryAgain": "Reintentar",
   "installAnyway": "Instalar de todos modos",
+  "uninstall": {
+    "confirm": "¿Desinstalar Hydra? Tu biblioteca, tus partidas guardadas y tu configuración se quedan en este PC.",
+    "done": "Hydra se desinstaló.",
+    "inUse": "Hydra sigue abierto. Ciérralo e inténtalo de nuevo.",
+    "failed": "No se pudo desinstalar Hydra por completo."
+  },
   "errors": {
     "hydraRunning": {
       "title": "Hydra sigue abierto",
@@ -38,6 +43,10 @@
       "title": "No se encontró la última versión",
       "body": "La información de versión recibida estaba incompleta. Esto suele resolverse en unos minutos."
     },
+    "verifyFailed": {
+      "title": "La descarga no pasó la verificación",
+      "body": "Los archivos de Hydra no coinciden con su firma, así que no se instaló nada. Inténtalo de nuevo en unos minutos."
+    },
     "interrupted": {
       "title": "Descarga interrumpida",
       "body": "La conexión se cortó en {progress}. La descarga empieza de nuevo al reintentar."
@@ -47,12 +56,16 @@
       "body": "Libera espacio en la unidad de Windows y vuelve a intentarlo."
     },
     "fileError": {
-      "title": "No se pudo guardar el instalador",
-      "body": "Windows bloqueó la escritura en la carpeta Temp. Revisa tu antivirus y vuelve a intentarlo."
+      "title": "No se pudieron guardar los archivos de Hydra",
+      "body": "Windows bloqueó la escritura de los archivos de Hydra. Revisa tu antivirus e inténtalo de nuevo."
+    },
+    "installFailed": {
+      "title": "No se pudo instalar Hydra",
+      "body": "Puede que Hydra siga abierto. Ciérralo e inténtalo de nuevo."
     },
     "launchFailed": {
-      "title": "El instalador no se abrió",
-      "body": "Windows o tu antivirus impidieron que el instalador se abriera. Reintenta y permite su ejecución."
+      "title": "Hydra no se abrió",
+      "body": "Windows o tu antivirus impidió que Hydra se abriera. Inténtalo de nuevo y permite que se ejecute."
     },
     "unknown": {
       "title": "Algo salió mal",

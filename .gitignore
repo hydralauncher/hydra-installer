@@ -1,6 +1,4 @@
 /target/
-/artifacts/
-/.tools/
 *.log
 .DS_Store
 .idea/

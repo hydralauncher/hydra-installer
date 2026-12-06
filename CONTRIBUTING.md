@@ -21,8 +21,9 @@ cargo build --release --target x86_64-pc-windows-msvc --locked
 The output is `target/x86_64-pc-windows-msvc/release/hydra-installer.exe`, which can be
 distributed directly. The MSVC CRT is linked statically.
 
-CI builds every push and pull request, fails if the executable reaches 10,000,000
-bytes, and publishes the executable to GitHub Releases for `v*` tags.
+CI builds every push and pull request and fails if the executable reaches 10,000,000
+bytes. For `v*` tags it publishes the executable to GitHub Releases with a `.sha256`
+file and a signed build provenance attestation (see [Releasing](#releasing)).
 
 ## Checks and tests
 
@@ -34,33 +35,39 @@ cargo clippy --all-targets -- -D warnings
 cargo test --locked
 ```
 
-Opt-in tests that need media components, the network or a launch fixture:
+Opt-in tests that need the network or a launch fixture:
 
 ```powershell
-cargo test decodes_embedded_video -- --ignored
 cargo test live_release_lookup -- --ignored
+cargo test --release live_install_into_temporary_folder -- --ignored
 rustc tests/fixtures/harmless.rs -o target/harmless.exe
 $env:HYDRA_LAUNCH_FIXTURE = (Resolve-Path target/harmless.exe).Path
 cargo test shell_fixtures -- --ignored
 ```
 
-Default tests never touch Hydra data or launch installers. The shell test recycles
+Default tests never touch Hydra data, install anything or launch programs; they unpack,
+swap and link only inside their own temporary directories. The shell test recycles
 only its own disposable temporary directory and launches the harmless fixture. The
-network test reads the public release endpoint.
+network tests read the public release feed; the install test also downloads the
+current Windows build (about 100 MB) and unpacks it into a temporary directory.
+`tests/fixtures/neo-releases.json` is a saved copy of the feed, signed with the real
+key.
 
 ## Debug flags
 
 | Flag | Effect |
 | --- | --- |
-| `--no-video` | Use the still background instead of the video |
 | `--software` | Force the WARP software renderer |
 | `--lang <code>` | Override the Windows language (`en`, `pt`, `ru`, `es`) |
 | `--preview <state>` | Render one state at a fixed animation time, with no networking |
 | `--time <seconds>` | Animation time for `--preview` |
 | `--capture <file.bmp>` | Save the previewed frame and exit |
+| `--uninstall [--quiet]` | Remove Hydra Neo (what Installed apps runs); `--quiet` shows no dialogs |
 
-`--preview` states: `download`, `checkbox`, `checked`, `dropdown`, `error` (Hydra
-still running) or `error-<kind>` with a locale key, such as `error-offline`.
+`--preview` states: `download`, `install` (unpacking), `done` (All done), `checkbox`,
+`checked`, `error` (Hydra still running) or `error-<kind>` with a locale
+key, such as `error-offline`. The `--time` value also picks the "While you wait"
+feature shown in `download` and `install` (five seconds each).
 
 The README screenshot comes from:
 
@@ -74,10 +81,11 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
 | --- | --- |
 | `src/main.rs` | Window, input and startup |
 | `src/render.rs` | Direct2D/DirectWrite rendering |
-| `src/model.rs` | Installer state, release lookup and error kinds |
-| `src/platform.rs` | Networking, downloads, cleanup and launching |
-| `src/video.rs` | Media Foundation video decoding |
-| `assets/` | Video, logo, icon, font and translations, all embedded in the executable |
+| `src/model.rs` | Installer state, release feed verification and error kinds |
+| `src/platform.rs` | Networking, downloads, installing, shortcuts, cleanup and launching |
+| `src/unzip.rs` | Unpacking the release zip |
+| `src/uninstall.rs` | `--uninstall`: removing Hydra Neo |
+| `assets/` | Logo, icon and translations, all embedded in the executable |
 
 ## Adding a language
 
@@ -85,44 +93,123 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
    Keep placeholders such as `{progress}` unchanged.
 2. Add the file to the `include_str!` list and the language code to the language list in
    `src/main.rs`.
-3. Add the language's native name to `LANGUAGES` in `src/render.rs`, in the same order.
-4. Check the result with `--preview dropdown --lang <code>` and a few `--preview error-<kind>`
+3. Add the language's locale name to `LOCALES` in `src/render.rs`, in the same order.
+4. Check the result with `--preview checkbox --lang <code>` and a few `--preview error-<kind>`
    states, since longer translations can wrap.
 
 ## How it behaves
 
-- The fixed window is 660 × 660 logical pixels and scales per monitor.
-- Media Foundation decodes the video. Its DLLs load dynamically: if codecs or media
-  components are absent, an embedded still with the same color conversion and blur
-  is used instead.
-- The language follows the Windows user language, with English fallback. A language
-  picked in the menu lasts for the current session.
-- Only release discovery and the installer download use the network, through WinHTTP
-  and the system proxy and certificate store. The UI opens offline.
-- Optional cleanup sends the `hydralauncher` folder in Roaming AppData to the Recycle
-  Bin. It does not uninstall the existing Hydra application.
-- Downloads use unique temporary directories and `.part` files. HTTP errors, truncated
-  responses and write errors cannot trigger execution. A completed file is renamed
-  before ShellExecute launches it.
+- The fixed window is 860 × 500 logical pixels and scales per monitor. Windows 11
+  rounds its corners.
+- The background portal is drawn procedurally: light streaks spiral out of the logo,
+  about twice as fast while installing, faster still when Hydra opens,
+  slower while the pointer is over them, and red on errors. Speed changes follow a
+  curve: speeding up starts slowly and builds momentum, slowing down glides. On WARP or the Basic Render
+  Driver the bloom pass is skipped and frames are presented at half rate.
+- Text uses Segoe UI from the system font collection, so no font is embedded.
+- Install Hydra downloads, verifies and installs Hydra Neo, then shows All done with
+  an Open Hydra button. While it works, the column shows the byte count, the
+  percentage and a progress bar.
+- The release comes from hydra-api's `GET /neo/releases` (`model::RELEASES_URL`):
+  the signed manifests of the newest stable release and prerelease. Each manifest's
+  Ed25519 signature must match `model::RELEASE_KEY`, the same public key Neo's own
+  updater uses (hydra-neo's `HYDRA_UPDATE_PUBLIC_KEY` variable); if that key is
+  rotated, update it here. The stable release is preferred, else the prerelease;
+  pulled versions and halted rollouts are skipped. The installer takes the
+  `windows`/`x64`/`zip` artifact.
+- The zip is downloaded to a unique temporary directory as a `.part` file. Its size
+  and SHA-512 (Windows CNG) must match the manifest before it is unpacked
+  (`src/unzip.rs`: stored and deflated entries, Zip64, either path separator, and
+  no entry may leave the destination).
+- When a later step fails (Hydra is open, the disk is full), the verified zip is kept
+  for the rest of that installer run, so Try again does not download it again
+  (`platform::Kept`). It is used only if the release feed still lists the same SHA-512
+  and the file still matches it; it is deleted when the install succeeds, when the
+  release itself is the problem, and when the installer closes. A download that was
+  interrupted is not resumed: it starts over.
+- Hydra Neo installs per user, without elevation, to `%LOCALAPPDATA%\Programs\Hydra Neo`,
+  the folder its own updater then updates in place. The zip is unpacked beside it
+  first; an existing install is renamed aside only once the new one is complete, and
+  put back if the swap fails (usually because Hydra is open). `Hydra Neo.lnk`
+  shortcuts on the desktop and in the Start menu point at `Hydra Neo.exe`.
+- The installer copies itself into the app folder as `Uninstall Hydra.exe` and
+  lists Hydra Neo under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\HydraNeo`
+  (name, icon, folder, size, `UninstallString` and `QuietUninstallString`; no version,
+  since Neo updates itself). Neo's updater replaces only the files in its releases, so
+  the uninstaller survives updates.
+- `--uninstall` asks first, then copies itself to a temporary folder and runs from
+  there (`--detached`), since a running program can't delete its own folder. It
+  renames the app folder aside before deleting it, so while Hydra is open nothing is
+  removed; then it deletes both shortcuts and the installed-apps entry. Neo's data
+  folder stays. The temporary copy can't delete itself while it runs, so it stays in
+  Temp; no shell command is involved.
+- Each installer start and each uninstall sweeps what earlier runs left behind
+  (`platform::sweep`): `HydraInstaller-uninstall-*` copies at once (a copy that is
+  still running can't be deleted), and, once a day old, `HydraInstaller-download-*`
+  and `HydraInstaller-assets-*` folders in Temp and interrupted `Hydra Neo.partial-*`,
+  `.old-*` and `.removing-*` folders in the programs folder.
+- The installer starts only two programs: Hydra Neo (ShellExecuteEx, from All done)
+  and its own uninstaller copy (CreateProcessW). It never starts `cmd` or any other
+  console program, so no console window can appear.
+- The language follows the Windows user language, with English fallback. There is no
+  language menu.
+- Open Hydra starts Hydra Neo and keeps the installer open until Hydra's window has
+  taken the foreground (or the user switched away, or 15 seconds passed). Closing
+  sooner would let the window behind the installer come forward, and Hydra would
+  open underneath it.
+- The window opens centered on the monitor the pointer is on, at that monitor's
+  scale, and asks for the foreground once (`SetForegroundWindow`). It is never
+  topmost, so Windows and antivirus prompts can appear above it.
+- Only the release feed and the download use the network, through WinHTTP and the
+  system proxy and certificate store. The UI opens offline.
+- Optional cleanup sends Neo's data folder, `hydra-neo` in Roaming AppData, to the
+  Recycle Bin, and `hydralauncher-native` too, the folder installs the Neo betas
+  started keep using. The Electron app's `hydralauncher` folder is left alone,
+  because Neo imports it.
 - Failures come back as a category plus the raw message (`model::Kind`): Hydra still
   running (a file in the data folder is held open, so the shell aborts the recycle),
-  cleanup failed, offline, unreachable, server error, bad release data, interrupted,
-  disk full, file error, launch failed, or unknown. The error panel shows an icon, a
-  plain-language explanation from `errors.<kind>` in the locales, and the raw message.
+  cleanup failed, offline, unreachable, server error, bad release data, failed
+  verification, interrupted, disk full, file error, install failed, launch failed, or
+  unknown. The logo turns red and the column
+  shows the title and plain-language explanation from `errors.<kind>` in the locales,
+  then the raw message.
   The Install button becomes Try again, and cleanup failures add Install anyway, which
   unticks the cleanup option and starts.
-- Closing during a download hides the window and cancels the worker. The process
-  finishes cleanup when any pending WinHTTP operation returns (30-second I/O timeout).
-  Successfully launched installers stay in their temporary folder for the child process.
-- Tab and Shift+Tab navigate; Enter and Space activate; arrow keys select languages
-  while the menu is open; Escape dismisses the menu. Dragging the background moves the
-  window.
+- Closing while installing hides the window and cancels the worker, which removes its
+  download and unpacked files; an existing install stays as it was. The process
+  finishes when any pending WinHTTP operation returns (30-second I/O timeout). If Hydra
+  fails to open from All done, Try again opens it again.
+- Tab and Shift+Tab navigate; Enter and Space activate; Escape clears the focus.
+  Dragging the background moves the window.
 
 ## Assets
 
-The SVG and MP4 live in `assets/`. `logo.png` is a 2× rasterization of the SVG, and
-`background.png` is the first decoded video frame. The renderer converts the SD
-video's SMPTE-C primaries to match Chromium video compositing. Space Grotesk is
-distributed under the included [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) license.
+The SVG lives in `assets/`, and `logo.png` is a 2× rasterization of it. The renderer
+tints the logo red for errors, so there is no separate error artwork.
+
+`assets/app.rc` and `assets/app.manifest` are templates: `build.rs` stamps them with
+the version from `Cargo.toml`, so the executable's file details (company, product,
+description, version) and its manifest always match the package.
 
 UI changes ship in a new executable release.
+
+## Releasing
+
+The installer is not code-signed. Windows SmartScreen and Smart App Control judge an
+unsigned file by its own reputation, which starts from nothing for every new file, so:
+
+- **Release rarely.** The installer always installs the newest Hydra Neo, so a Neo
+  release never needs a new installer. Ship one only when the installer changes.
+- **Never pack the executable** (UPX or similar): packers are a known cause of false
+  positives.
+
+To release, bump `version` in `Cargo.toml` and push a `v<version>` tag. Then:
+
+1. Check the attestation of the published file:
+   `gh attestation verify hydra-installer.exe --repo hydralauncher/hydra-installer`.
+2. Upload it to [VirusTotal](https://www.virustotal.com). For any engine that flags it,
+   use that vendor's false-positive form.
+3. Submit it to Microsoft as a software developer at
+   <https://www.microsoft.com/wdsi/filesubmission> (free, with a Microsoft account),
+   choosing "Incorrect detection" if Defender flags it, so Defender and SmartScreen
+   learn the file sooner.
