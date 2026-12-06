@@ -156,8 +156,9 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   still running can't be deleted), and, once a day old, `HydraInstaller-download-*`
   and `HydraInstaller-assets-*` folders in Temp and interrupted `Hydra Neo.partial-*`,
   `.old-*` and `.removing-*` folders in the programs folder. The programs folder is
-  skipped while an install or an uninstall holds the lock. An uninstall also deletes
-  `.old-*` copies, so none is put back afterwards.
+  skipped while an install or an uninstall holds the lock. An uninstall also removes
+  `.old-*` copies, before the app itself, so none is put back afterwards; one it can't
+  move stops the uninstall with the app untouched.
 - The installer starts only two programs: Hydra Neo (ShellExecuteEx, from All done)
   and its own uninstaller copy (CreateProcessW). It never starts `cmd` or any other
   console program, so no console window can appear.

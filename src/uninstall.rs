@@ -40,7 +40,7 @@ pub enum Problem {
 
 /// Removes Hydra Neo from `programs`, its shortcut from each of `link_dirs`
 /// and its installed-apps entry `key`. The folder is renamed aside first, so
-/// while Hydra is open nothing changes at all. It all happens under the
+/// while Hydra is open the app, its shortcuts and its entry stay as they are. It all happens under the
 /// install [`Lock`], so an install can't put a new app in place halfway
 /// through and lose its shortcuts and its entry.
 pub fn remove(
@@ -50,23 +50,31 @@ pub fn remove(
 ) -> std::result::Result<(), Problem> {
     let _lock = Lock::acquire(programs, LOCK_PATIENCE, &AtomicBool::new(false))
         .map_err(|e| Problem::InUse(format!("An install is still running: {e}")))?;
-    let dir = programs.join(APP_NAME);
-    let mut leftovers = None;
-    if dir.exists() {
-        let id = unsafe { CoCreateGuid().unwrap_or_default() };
-        let doomed = programs.join(format!("{APP_NAME}.removing-{id:?}"));
-        std::fs::rename(&dir, &doomed)
-            .map_err(|e| Problem::InUse(format!("{}: {e}", dir.display())))?;
-        if let Err(e) = std::fs::remove_dir_all(&doomed) {
-            leftovers = Some(format!("{}: {e}", doomed.display()));
-        }
-    }
-    // Copies an interrupted install left: the next installer start would
-    // otherwise put one back as the app (`platform::sweep`).
+    // Copies an interrupted install left go too, and first: the next
+    // installer start would put one back as the app (`platform::sweep`).
     let backup = format!("{APP_NAME}{BACKUP}");
-    for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
-        if entry.file_name().to_string_lossy().starts_with(&backup) {
-            let _ = std::fs::remove_dir_all(entry.path());
+    let mut doomed: Vec<PathBuf> = std::fs::read_dir(programs)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(&backup))
+        .map(|e| e.path())
+        .collect();
+    let dir = programs.join(APP_NAME);
+    if dir.exists() {
+        doomed.push(dir);
+    }
+    let mut leftovers = None;
+    for path in doomed {
+        // Renamed before it is deleted: what can't be moved stops the
+        // uninstall with the app untouched, and what can't be deleted is left
+        // under a name nothing puts back.
+        let id = unsafe { CoCreateGuid().unwrap_or_default() };
+        let aside = programs.join(format!("{APP_NAME}.removing-{id:?}"));
+        std::fs::rename(&path, &aside)
+            .map_err(|e| Problem::InUse(format!("{}: {e}", path.display())))?;
+        if let Err(e) = std::fs::remove_dir_all(&aside) {
+            leftovers.get_or_insert(format!("{}: {e}", aside.display()));
         }
     }
     for folder in link_dirs {
@@ -239,7 +247,21 @@ mod tests {
             assert!(app_dir.join(APP_EXE).exists());
             assert!(links.join(format!("{APP_NAME}.lnk")).exists());
             assert!(read(&key, "DisplayName").is_some());
-            assert!(backup.exists());
+        }
+        // Nor while something holds a file of a copy an install left behind.
+        std::fs::create_dir_all(&backup).unwrap();
+        std::fs::write(backup.join(APP_EXE), b"MZ").unwrap();
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _held = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(backup.join(APP_EXE))
+                .unwrap();
+            let problem = remove(&programs, std::slice::from_ref(&links), &key).unwrap_err();
+            assert!(matches!(problem, Problem::InUse(_)));
+            assert!(app_dir.join(APP_EXE).exists());
+            assert!(read(&key, "DisplayName").is_some());
         }
         remove(&programs, std::slice::from_ref(&links), &key).unwrap();
         assert!(!app_dir.exists());

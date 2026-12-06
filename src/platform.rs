@@ -223,6 +223,8 @@ pub const PUBLISHER: &str = "Los Broxas";
 pub const UNINSTALLER: &str = "Uninstall Hydra.exe";
 /// How long an install or an uninstall waits for the other one to finish.
 pub const LOCK_PATIENCE: Duration = Duration::from_secs(30);
+/// How long to sleep between two tries for a lock someone else holds.
+const LOCK_RETRY_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Held while an install or an uninstall changes `Programs\Hydra Neo`, its
 /// shortcuts and its installed-apps entry, so the two never interleave. It is
@@ -233,7 +235,8 @@ pub struct Lock {
     _file: std::fs::File,
 }
 impl Lock {
-    /// Waits up to `patience` for the lock, or until `cancel` is set.
+    /// Waits up to `patience` for the lock, or until `cancel` is set. A lock
+    /// that is free is taken whatever `cancel` says: check it afterwards.
     pub fn acquire(programs: &Path, patience: Duration, cancel: &AtomicBool) -> io::Result<Lock> {
         use std::os::windows::fs::OpenOptionsExt;
         // GENERIC_WRITE | DELETE, and FILE_FLAG_DELETE_ON_CLOSE.
@@ -251,7 +254,11 @@ impl Lock {
                 .open(&path);
             // Held by someone else: a sharing violation, or access denied
             // while Windows is still deleting the last holder's file.
-            let busy = |e: &io::Error| matches!(e.raw_os_error(), Some(5 | 32));
+            let busy = |e: &io::Error| {
+                [ERROR_SHARING_VIOLATION, ERROR_ACCESS_DENIED]
+                    .iter()
+                    .any(|code| e.raw_os_error() == Some(code.0 as i32))
+            };
             match opened {
                 Ok(file) => return Ok(Lock { _file: file }),
                 Err(e) if !busy(&e) => return Err(e),
@@ -259,7 +266,7 @@ impl Lock {
                     return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"))
                 }
                 Err(e) if start.elapsed() >= patience => return Err(e),
-                Err(_) => std::thread::sleep(Duration::from_millis(50)),
+                Err(_) => std::thread::sleep(LOCK_RETRY_INTERVAL),
             }
         }
     }
@@ -843,9 +850,6 @@ fn deploy(
         let root = app_root(&staging).ok_or_else(|| {
             Failure::new(Kind::BadRelease, format!("The release has no {APP_EXE}"))
         })?;
-        if cancel.load(Ordering::Relaxed) {
-            return Err(Failure::new(Kind::Cancelled, "Installation cancelled"));
-        }
         let lock = Lock::acquire(programs, LOCK_PATIENCE, cancel).map_err(|e| match e.kind() {
             io::ErrorKind::Interrupted => Failure::new(Kind::Cancelled, e),
             _ => Failure::new(
@@ -853,6 +857,11 @@ fn deploy(
                 format!("Another install or uninstall is still running: {e}"),
             ),
         })?;
+        // Checked with the lock in hand: the window may have closed while
+        // unpacking or while waiting, and nothing is replaced after that.
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Failure::new(Kind::Cancelled, "Installation cancelled"));
+        }
         let previous = programs.join(format!("{APP_NAME}{BACKUP}{id:?}"));
         let replacing = target.exists();
         let in_use =
@@ -1128,6 +1137,7 @@ mod tests {
             assert_eq!(failure.err().map(|e| e.kind), Some(Kind::Cancelled));
             assert_eq!(std::fs::read(&app).unwrap(), b"v1");
         }
+        assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 1);
         let (_, lock) = deploy(&dir.join("v2.zip"), &programs, &cancel, |_, _| {}).unwrap();
         assert_eq!(std::fs::read(&app).unwrap(), b"v2");
         assert!(!programs.join(APP_NAME).join("stale.dll").exists());
