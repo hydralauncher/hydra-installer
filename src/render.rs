@@ -1,9 +1,5 @@
-use crate::{
-    model::{self, Kind, Phase},
-    platform::wide,
-    video::Frame,
-};
-use std::path::Path;
+use crate::model::{self, Kind, Phase};
+use std::{f32::consts::TAU, path::Path};
 use windows::{
     core::*,
     Foundation::Numerics::Matrix3x2,
@@ -21,6 +17,23 @@ use windows::{
         UI::Shell::SHCreateMemStream,
     },
 };
+
+/// The fixed window size in logical pixels.
+pub const WIDTH: f32 = 860.;
+pub const HEIGHT: f32 = 500.;
+/// Seconds of intro animation; input is ignored until it ends.
+pub const INTRO: f32 = 1.;
+const COLUMN_X: f32 = 524.;
+const COLUMN_W: f32 = 306.;
+/// Where the dark fade behind the text column begins.
+const SCRIM_X: f32 = COLUMN_X - 150.;
+/// The left part of the window, where the portal is unobstructed by text.
+pub const PORTAL_WIDTH: f32 = COLUMN_X - 40.;
+/// The portal's vanishing point, behind the logo.
+const CENTER: (f32, f32) = (258., 256.);
+const LOGO_WIDTH: f32 = 88.;
+const RED: [f32; 3] = [0.91, 0.11, 0.25];
+const BUTTON_H: f32 = 38.;
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Rect {
@@ -44,14 +57,14 @@ impl Rect {
             bottom: self.y + self.h,
         }
     }
+    fn inflate(self, n: f32) -> Self {
+        Self::new(self.x - n, self.y - n, self.w + 2. * n, self.h + 2. * n)
+    }
 }
 #[derive(Default)]
 pub struct Layout {
     pub install: Rect,
     pub checkbox: Rect,
-    pub language: Rect,
-    pub dropdown: Rect,
-    pub options: [Rect; 4],
     pub close: Rect,
     pub minimize: Rect,
     pub secondary: Rect,
@@ -61,17 +74,21 @@ pub struct View<'a> {
     pub strings: &'a serde_json::Value,
     pub language: usize,
     pub previous: bool,
-    pub checked: bool,
+    /// Seconds since the window opened, for the intro.
     pub elapsed: f32,
-    pub menu: f32,
+    /// Accumulated portal time; it runs faster while downloading.
+    pub portal: f32,
+    /// Fade-in of the text column after its content changes.
+    pub content: f32,
     pub focus: Option<usize>,
     pub progress: f32,
     pub active_step: f32,
-    pub hover_amount: [f32; 8],
+    /// Install, minimize, close, "Install anyway".
+    pub hover_amount: [f32; 4],
     pub check_amount: f32,
     pub error_amount: f32,
 }
-pub const LANGUAGES: [&str; 4] = ["English", "Português", "Русский", "Español"];
+const LOCALES: [PCWSTR; 4] = [w!("en-us"), w!("pt-br"), w!("ru-ru"), w!("es-es")];
 pub fn tr<'a>(v: &'a serde_json::Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
@@ -83,117 +100,53 @@ fn tr_error<'a>(v: &'a serde_json::Value, kind: Kind, field: &str) -> &'a str {
         .unwrap_or("")
 }
 
-// Error icons: a 20 x 20 stroke grid, drawn with the same round-capped style.
-#[derive(Clone, Copy)]
-enum Seg {
-    M(f32, f32),
-    L(f32, f32),
-    /// Clockwise arc of the given radius to a point.
-    A(f32, f32, f32),
-    C(f32, f32, f32, f32, f32, f32),
-    Z,
+/// One light streak in the portal, flying from the logo toward the viewer.
+struct Streak {
+    angle: f32,
+    phase: f32,
+    speed: f32,
+    depth: f32,
+    width: f32,
+    bright: f32,
 }
-#[derive(Clone, Copy)]
-enum Shape {
-    Path(&'static [Seg]),
-    Circle(f32, f32, f32),
-    Rect(f32, f32, f32, f32, f32),
-    Dot(f32, f32, f32),
+const STREAKS: usize = 96;
+/// Radius at which streaks appear, just outside the logo.
+const PORTAL_INNER: f32 = 46.;
+/// Closest depth; at this point a streak has left the window.
+const PORTAL_NEAR: f32 = 0.065;
+/// Radians of spiral per e-fold of radius.
+const TWIST: f32 = 0.55;
+const SPIN: f32 = 0.06;
+fn noise(i: u32, k: u32) -> f32 {
+    let mut x = i.wrapping_mul(0x9E37_79B1) ^ k.wrapping_mul(0x85EB_CA77) ^ 0x2545_F491;
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2C1B_3C6D);
+    x ^= x >> 12;
+    x = x.wrapping_mul(0x297A_2D39);
+    x ^= x >> 15;
+    x as f32 / u32::MAX as f32
 }
-use Seg::*;
-fn icon_shapes(kind: Kind) -> &'static [Shape] {
-    match kind {
-        Kind::HydraRunning => &[
-            Shape::Rect(2.5, 3.5, 15., 13., 2.),
-            Shape::Path(&[M(2.5, 7.5), L(17.5, 7.5)]),
-            Shape::Path(&[M(8., 11.), L(12., 15.)]),
-            Shape::Path(&[M(12., 11.), L(8., 15.)]),
-        ],
-        Kind::CleanupFailed => &[
-            Shape::Rect(4., 9., 12., 8.5, 2.),
-            Shape::Path(&[
-                M(6.75, 9.),
-                L(6.75, 6.75),
-                A(13.25, 6.75, 3.25),
-                L(13.25, 9.),
-            ]),
-            Shape::Dot(10., 13.25, 0.9),
-        ],
-        Kind::Offline => &[
-            Shape::Path(&[M(2.5, 7.5), A(8.5, 4.6, 11.)]),
-            Shape::Path(&[M(13.6, 5.3), A(17.5, 7.5, 11.)]),
-            Shape::Path(&[M(5.3, 10.6), A(8.7, 8.7, 7.)]),
-            Shape::Path(&[M(12.9, 9.4), A(14.7, 10.6, 7.)]),
-            Shape::Path(&[M(8., 13.6), A(12., 13.6, 3.)]),
-            Shape::Path(&[M(3., 3.), L(17., 17.)]),
-            Shape::Dot(10., 16.5, 0.8),
-        ],
-        Kind::Unreachable => &[
-            Shape::Circle(10., 10., 7.25),
-            Shape::Path(&[M(10., 5.75), L(10., 10.), L(13., 11.75)]),
-        ],
-        Kind::ServerError => &[
-            Shape::Rect(3., 3.5, 14., 5.5, 1.5),
-            Shape::Rect(3., 11., 14., 5.5, 1.5),
-            Shape::Dot(6., 6.25, 0.8),
-            Shape::Dot(6., 13.75, 0.8),
-        ],
-        Kind::BadRelease => &[
-            Shape::Path(&[
-                M(10., 2.75),
-                L(17., 6.5),
-                L(17., 13.5),
-                L(10., 17.25),
-                L(3., 13.5),
-                L(3., 6.5),
-                Z,
-            ]),
-            Shape::Path(&[M(3., 6.5), L(10., 10.25), L(17., 6.5)]),
-            Shape::Path(&[M(10., 10.25), L(10., 17.25)]),
-        ],
-        Kind::Interrupted => &[
-            Shape::Path(&[M(10., 3.), L(10., 12.)]),
-            Shape::Path(&[M(6.5, 8.5), L(10., 12.), L(13.5, 8.5)]),
-            Shape::Path(&[M(3.5, 15.5), L(7.5, 15.5)]),
-            Shape::Path(&[M(12.5, 15.5), L(16.5, 15.5)]),
-        ],
-        Kind::DiskFull => &[
-            Shape::Rect(2.5, 10.5, 15., 6.5, 1.5),
-            Shape::Path(&[M(4., 10.5), L(6., 4.), L(14., 4.), L(16., 10.5)]),
-            Shape::Dot(14., 13.75, 0.9),
-        ],
-        Kind::FileError => &[
-            Shape::Path(&[
-                M(4.75, 2.75),
-                L(11.25, 2.75),
-                L(15.5, 7.),
-                L(15.5, 17.25),
-                L(4.75, 17.25),
-                Z,
-            ]),
-            Shape::Path(&[M(11.25, 2.75), L(11.25, 7.), L(15.5, 7.)]),
-            Shape::Path(&[M(8., 10.5), L(12., 14.5)]),
-            Shape::Path(&[M(12., 10.5), L(8., 14.5)]),
-        ],
-        Kind::LaunchFailed => &[
-            Shape::Path(&[
-                M(10., 2.75),
-                L(16.25, 5.25),
-                L(16.25, 9.75),
-                C(16.25, 13.35, 13.65, 16.05, 10., 17.25),
-                C(6.35, 16.05, 3.75, 13.35, 3.75, 9.75),
-                L(3.75, 5.25),
-                Z,
-            ]),
-            Shape::Path(&[M(10., 7.), L(10., 11.)]),
-            Shape::Dot(10., 13.6, 0.8),
-        ],
-        Kind::Unknown | Kind::Cancelled => &[
-            Shape::Path(&[M(10., 3.), L(17.5, 16.), L(2.5, 16.), Z]),
-            Shape::Path(&[M(10., 8.), L(10., 12.)]),
-            Shape::Dot(10., 14., 0.8),
-        ],
+fn streaks() -> Vec<Streak> {
+    (0..STREAKS as u32)
+        .map(|i| Streak {
+            angle: TAU * (i as f32 + 0.8 * noise(i, 1)) / STREAKS as f32,
+            phase: noise(i, 2),
+            speed: 0.16 + 0.16 * noise(i, 3),
+            depth: 0.05 + 0.16 * noise(i, 4),
+            width: 0.7 + 1.1 * noise(i, 5),
+            bright: 0.25 + 0.75 * noise(i, 6).powi(2),
+        })
+        .collect()
+}
+fn spiral(angle: f32, r: f32) -> D2D_POINT_2F {
+    let theta = angle + TWIST * (r / PORTAL_INNER).ln();
+    D2D_POINT_2F {
+        x: CENTER.0 + r * theta.cos(),
+        y: CENTER.1 + r * theta.sin(),
     }
+}
+fn mix(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
 }
 
 pub struct Renderer {
@@ -201,16 +154,24 @@ pub struct Renderer {
     dc: ID2D1DeviceContext,
     swap: IDXGISwapChain1,
     target: ID2D1Bitmap1,
-    background: ID2D1Bitmap1,
-    video: ID2D1Bitmap1,
-    blur: ID2D1Effect,
+    /// Offscreen layer for the streaks, so they can bloom.
+    light: ID2D1Bitmap1,
+    bloom: ID2D1Effect,
     logo_blur: ID2D1Effect,
+    tint: ID2D1Effect,
     glow: ID2D1Effect,
-    dw: IDWriteFactory5,
-    fonts: IDWriteFontCollection1,
+    /// Faint static spokes, drawn rotated each frame.
+    fibers: ID2D1PathGeometry1,
+    streak: [ID2D1LinearGradientBrush; 2],
+    halo: [ID2D1RadialGradientBrush; 2],
+    scrim: ID2D1LinearGradientBrush,
+    streaks: Vec<Streak>,
+    dw: IDWriteFactory,
     brush: ID2D1SolidColorBrush,
     factory: ID2D1Factory1,
     stroke: ID2D1StrokeStyle,
+    /// Rendering on WARP: skip the bloom and draw at half rate to spare the CPU.
+    software: bool,
 }
 impl Drop for Renderer {
     fn drop(&mut self) {
@@ -219,12 +180,20 @@ impl Drop for Renderer {
         }
     }
 }
+fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F { r, g, b, a }
+}
+fn point(x: f32, y: f32) -> D2D_POINT_2F {
+    D2D_POINT_2F { x, y }
+}
 impl Renderer {
     pub fn frame_ready(&self) -> HANDLE {
         self.frame_ready
     }
     pub unsafe fn present(&self) -> Result<()> {
-        self.swap.Present(1, DXGI_PRESENT(0)).ok()
+        self.swap
+            .Present(if self.software { 2 } else { 1 }, DXGI_PRESENT(0))
+            .ok()
     }
     pub unsafe fn capture(&self, path: &Path) -> Result<()> {
         use std::io::Write;
@@ -270,8 +239,9 @@ impl Renderer {
         copy.Unmap()?;
         result.map_err(|e| Error::new(E_FAIL, e.to_string()))
     }
-    pub unsafe fn new(hwnd: HWND, dpi: f32, font_path: &Path, software: bool) -> Result<Self> {
+    pub unsafe fn new(hwnd: HWND, dpi: f32, software: bool) -> Result<Self> {
         let mut device = None;
+        let mut software = software;
         let hardware = if software {
             D3D_DRIVER_TYPE_WARP
         } else {
@@ -290,6 +260,7 @@ impl Renderer {
         )
         .is_err()
         {
+            software = true;
             D3D11CreateDevice(
                 None,
                 D3D_DRIVER_TYPE_WARP,
@@ -305,14 +276,19 @@ impl Renderer {
         let device = device.ok_or_else(|| Error::from_hresult(E_FAIL))?;
         let dxgi: IDXGIDevice = device.cast()?;
         let adapter = dxgi.GetAdapter()?;
+        // Microsoft's Basic Render Driver (vendor 0x1414) is software rendering too.
+        software |= adapter.GetDesc().is_ok_and(|d| d.VendorId == 0x1414);
         let factory: IDXGIFactory2 = adapter.GetParent()?;
-        let px = (660. * dpi / 96.).round() as u32;
+        let size = D2D_SIZE_U {
+            width: (WIDTH * dpi / 96.).round() as u32,
+            height: (HEIGHT * dpi / 96.).round() as u32,
+        };
         let swap = factory.CreateSwapChainForHwnd(
             &device,
             hwnd,
             &DXGI_SWAP_CHAIN_DESC1 {
-                Width: px,
-                Height: px,
+                Width: size.width,
+                Height: size.height,
                 Format: DXGI_FORMAT_B8G8R8A8_UNORM,
                 SampleDesc: DXGI_SAMPLE_DESC {
                     Count: 1,
@@ -350,11 +326,8 @@ impl Renderer {
         dc.SetTarget(&target);
         dc.SetDpi(dpi, dpi);
         dc.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        let background = dc.CreateBitmap(
-            D2D_SIZE_U {
-                width: 660,
-                height: 660,
-            },
+        let light = dc.CreateBitmap(
+            size,
             None,
             0,
             &D2D1_BITMAP_PROPERTIES1 {
@@ -362,82 +335,20 @@ impl Renderer {
                     format: DXGI_FORMAT_B8G8R8A8_UNORM,
                     alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
                 },
-                dpiX: 96.,
-                dpiY: 96.,
+                dpiX: dpi,
+                dpiY: dpi,
                 bitmapOptions: D2D1_BITMAP_OPTIONS_TARGET,
                 ..Default::default()
             },
         )?;
-        let video = Self::png(&dc, include_bytes!("../assets/background.png"), 96.)?;
-        let logo = Self::png(&dc, include_bytes!("../assets/logo.png"), 192.)?;
-        // Chromium treats this untagged SD video as SMPTE-C/Rec.601. Convert its
-        // decoded RGB primaries to sRGB in linear light, rather than displaying
-        // the decoder's untagged RGB bytes as sRGB (which makes the teal too saturated).
-        let linear = dc.CreateEffect(&CLSID_D2D1TableTransfer)?;
-        linear.SetInput(0, &background, true);
-        let mut decode = [0f32; 1024];
-        let mut encode = [0f32; 1024];
-        for i in 0..1024 {
-            let x = i as f32 / 1023.;
-            decode[i] = if x <= 0.04045 {
-                x / 12.92
-            } else {
-                ((x + 0.055) / 1.055).powf(2.4)
-            };
-            encode[i] = if x <= 0.0031308 {
-                x * 12.92
-            } else {
-                1.055 * x.powf(1. / 2.4) - 0.055
-            };
-        }
-        for property in [
-            D2D1_TABLETRANSFER_PROP_RED_TABLE,
-            D2D1_TABLETRANSFER_PROP_GREEN_TABLE,
-            D2D1_TABLETRANSFER_PROP_BLUE_TABLE,
-        ] {
-            Self::property(&linear, property.0 as u32, &decode)?;
-        }
+        let bloom = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
+        bloom.SetInput(0, &light, true);
         Self::property(
-            &linear,
-            D2D1_PROPERTY_PRECISION.0 as u32,
-            &D2D1_BUFFER_PRECISION_16BPC_FLOAT.0,
-        )?;
-        let primaries = dc.CreateEffect(&CLSID_D2D1ColorMatrix)?;
-        primaries.SetInput(0, &linear.GetOutput()?, true);
-        Self::property(
-            &primaries,
-            D2D1_COLORMATRIX_PROP_COLOR_MATRIX.0 as u32,
-            &[
-                0.9395f32, 0.0178, -0.0016, 0., 0.0502, 0.9658, -0.0044, 0., 0.0103, 0.0164, 1.006,
-                0., 0., 0., 0., 1., 0., 0., 0., 0.,
-            ],
-        )?;
-        Self::property(
-            &primaries,
-            D2D1_PROPERTY_PRECISION.0 as u32,
-            &D2D1_BUFFER_PRECISION_16BPC_FLOAT.0,
-        )?;
-        let srgb = dc.CreateEffect(&CLSID_D2D1TableTransfer)?;
-        srgb.SetInput(0, &primaries.GetOutput()?, true);
-        for property in [
-            D2D1_TABLETRANSFER_PROP_RED_TABLE,
-            D2D1_TABLETRANSFER_PROP_GREEN_TABLE,
-            D2D1_TABLETRANSFER_PROP_BLUE_TABLE,
-        ] {
-            Self::property(&srgb, property.0 as u32, &encode)?;
-        }
-        let blur = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
-        blur.SetInput(0, &srgb.GetOutput()?, true);
-        Self::property(
-            &blur,
+            &bloom,
             D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32,
-            &40f32,
+            &4f32,
         )?;
-        Self::property(
-            &blur,
-            D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
-            &D2D1_BORDER_MODE_HARD.0,
-        )?;
+        let logo = Self::png(&dc, include_bytes!("../assets/logo.png"), 192.)?;
         let compensation = dc.CreateEffect(&CLSID_D2D1DpiCompensation)?;
         compensation.SetInput(0, &logo, true);
         Self::property(
@@ -447,30 +358,98 @@ impl Renderer {
         )?;
         let logo_blur = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
         logo_blur.SetInput(0, &compensation.GetOutput()?, true);
+        let tint = dc.CreateEffect(&CLSID_D2D1ColorMatrix)?;
+        tint.SetInput(0, &logo_blur.GetOutput()?, true);
         let glow = dc.CreateEffect(&CLSID_D2D1Shadow)?;
-        glow.SetInput(0, &logo_blur.GetOutput()?, true);
+        glow.SetInput(0, &tint.GetOutput()?, true);
         Self::property(
             &glow,
             D2D1_SHADOW_PROP_BLUR_STANDARD_DEVIATION.0 as u32,
-            &40f32,
+            &22f32,
         )?;
-        Self::property(&glow, D2D1_SHADOW_PROP_COLOR.0 as u32, &[1f32, 1., 1., 0.5])?;
-        let dw: IDWriteFactory5 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
-        let path = wide(&font_path.to_string_lossy());
-        let font = dw.CreateFontFileReference(PCWSTR(path.as_ptr()), None)?;
-        let builder = dw.CreateFontSetBuilder()?;
-        builder.AddFontFile(&font)?;
-        let base: IDWriteFactory3 = dw.cast()?;
-        let fonts = base.CreateFontCollectionFromFontSet(&builder.CreateFontSet()?)?;
-        let brush = dc.CreateSolidColorBrush(
-            &D2D1_COLOR_F {
-                r: 1.,
-                g: 1.,
-                b: 1.,
-                a: 1.,
-            },
-            None,
-        )?;
+        let stops = |stops: &[(f32, D2D1_COLOR_F)]| {
+            let stops: Vec<_> = stops
+                .iter()
+                .map(|&(position, color)| D2D1_GRADIENT_STOP { position, color })
+                .collect();
+            dc.CreateGradientStopCollection(
+                &stops,
+                D2D1_COLOR_SPACE_SRGB,
+                D2D1_COLOR_SPACE_SRGB,
+                D2D1_BUFFER_PRECISION_8BPC_UNORM,
+                D2D1_EXTEND_MODE_CLAMP,
+                D2D1_COLOR_INTERPOLATION_MODE_STRAIGHT,
+            )
+        };
+        let linear = |collection: &ID2D1GradientStopCollection1| {
+            dc.CreateLinearGradientBrush(
+                &D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                    startPoint: point(0., 0.),
+                    endPoint: point(1., 0.),
+                },
+                None,
+                collection,
+            )
+        };
+        let radial = |collection: &ID2D1GradientStopCollection1| {
+            dc.CreateRadialGradientBrush(
+                &D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
+                    center: point(CENTER.0, CENTER.1),
+                    gradientOriginOffset: point(0., 0.),
+                    radiusX: 210.,
+                    radiusY: 210.,
+                },
+                None,
+                collection,
+            )
+        };
+        let streak_stops = |r, g, b| {
+            stops(&[
+                (0., color(r, g, b, 0.)),
+                (0.75, color(r, g, b, 0.75)),
+                (1., color(r, g, b, 1.)),
+            ])
+        };
+        let halo_stops = |r, g, b| {
+            stops(&[
+                (0., color(r, g, b, 0.13)),
+                (0.4, color(r, g, b, 0.05)),
+                (1., color(r, g, b, 0.)),
+            ])
+        };
+        let streak = [
+            linear(&streak_stops(1., 1., 1.)?)?,
+            linear(&streak_stops(RED[0], RED[1], RED[2])?)?,
+        ];
+        let halo = [
+            radial(&halo_stops(1., 1., 1.)?)?,
+            radial(&halo_stops(RED[0], RED[1], RED[2])?)?,
+        ];
+        // Darkens the right side so the text column reads over the streaks.
+        let scrim = linear(&stops(&[
+            (0., color(0., 0., 0., 0.)),
+            (1., color(0., 0., 0., 0.8)),
+        ])?)?;
+        scrim.SetStartPoint(point(SCRIM_X, 0.));
+        scrim.SetEndPoint(point(COLUMN_X + 10., 0.));
+        let fibers = factory.CreatePathGeometry()?;
+        {
+            let sink = fibers.Open()?;
+            for i in 0..110u32 {
+                let angle = TAU * (i as f32 + noise(i, 7)) / 110.;
+                let start = PORTAL_INNER * (1.4 + 2. * noise(i, 8));
+                sink.BeginFigure(spiral(angle, start), D2D1_FIGURE_BEGIN_HOLLOW);
+                let mut r = start;
+                while r < 720. {
+                    r *= 1.25;
+                    sink.AddLine(spiral(angle, r));
+                }
+                sink.EndFigure(D2D1_FIGURE_END_OPEN);
+            }
+            sink.Close()?;
+        }
+        let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+        let brush = dc.CreateSolidColorBrush(&color(1., 1., 1., 1.), None)?;
         let stroke = factory.CreateStrokeStyle(
             &D2D1_STROKE_STYLE_PROPERTIES1 {
                 startCap: D2D1_CAP_STYLE_ROUND,
@@ -495,99 +474,22 @@ impl Renderer {
             dc,
             swap,
             target,
-            background,
-            video,
-            blur,
+            light,
+            bloom,
             logo_blur,
+            tint,
             glow,
+            fibers,
+            streak,
+            halo,
+            scrim,
+            streaks: streaks(),
             dw,
-            fonts,
             brush,
             factory,
             stroke: stroke.into(),
+            software,
         })
-    }
-    unsafe fn icon(&self, kind: Kind, x: f32, y: f32, alpha: f32) -> Result<()> {
-        self.color(1., 0.42, 0.42, alpha);
-        let at = |px: f32, py: f32| D2D_POINT_2F {
-            x: x + px,
-            y: y + py,
-        };
-        for shape in icon_shapes(kind) {
-            match *shape {
-                Shape::Circle(cx, cy, r) => self.dc.DrawEllipse(
-                    &D2D1_ELLIPSE {
-                        point: at(cx, cy),
-                        radiusX: r,
-                        radiusY: r,
-                    },
-                    &self.brush,
-                    1.6,
-                    &self.stroke,
-                ),
-                Shape::Dot(cx, cy, r) => self.dc.FillEllipse(
-                    &D2D1_ELLIPSE {
-                        point: at(cx, cy),
-                        radiusX: r,
-                        radiusY: r,
-                    },
-                    &self.brush,
-                ),
-                Shape::Rect(rx, ry, w, h, radius) => self.dc.DrawRoundedRectangle(
-                    &D2D1_ROUNDED_RECT {
-                        rect: Rect::new(x + rx, y + ry, w, h).d2(),
-                        radiusX: radius,
-                        radiusY: radius,
-                    },
-                    &self.brush,
-                    1.6,
-                    &self.stroke,
-                ),
-                Shape::Path(segments) => {
-                    let geometry = self.factory.CreatePathGeometry()?;
-                    let sink = geometry.Open()?;
-                    let mut open = false;
-                    for segment in segments {
-                        match *segment {
-                            M(px, py) => {
-                                if open {
-                                    sink.EndFigure(D2D1_FIGURE_END_OPEN);
-                                }
-                                sink.BeginFigure(at(px, py), D2D1_FIGURE_BEGIN_HOLLOW);
-                                open = true;
-                            }
-                            L(px, py) => sink.AddLine(at(px, py)),
-                            A(px, py, r) => sink.AddArc(&D2D1_ARC_SEGMENT {
-                                point: at(px, py),
-                                size: D2D_SIZE_F {
-                                    width: r,
-                                    height: r,
-                                },
-                                rotationAngle: 0.,
-                                sweepDirection: D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                                arcSize: D2D1_ARC_SIZE_SMALL,
-                            }),
-                            C(x1, y1, x2, y2, px, py) => sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                                point1: at(x1, y1),
-                                point2: at(x2, y2),
-                                point3: at(px, py),
-                            }),
-                            Z => {
-                                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
-                                open = false;
-                            }
-                        }
-                    }
-                    if open {
-                        sink.EndFigure(D2D1_FIGURE_END_OPEN);
-                    }
-                    sink.Close()?;
-                    self.dc
-                        .DrawGeometry(&geometry, &self.brush, 1.6, &self.stroke);
-                }
-            }
-        }
-        Ok(())
     }
     unsafe fn property<T>(effect: &ID2D1Effect, index: u32, value: &T) -> Result<()> {
         effect.SetValue(
@@ -625,57 +527,42 @@ impl Renderer {
             }),
         )
     }
-    pub unsafe fn frame(&mut self, frame: Frame) -> Result<()> {
-        let size = self.video.GetPixelSize();
-        if size.width == frame.width && size.height == frame.height {
-            self.video
-                .CopyFromMemory(None, frame.pixels.as_ptr().cast(), frame.width * 4)?;
-        } else {
-            self.video = self.dc.CreateBitmap(
-                D2D_SIZE_U {
-                    width: frame.width,
-                    height: frame.height,
-                },
-                Some(frame.pixels.as_ptr().cast()),
-                frame.width * 4,
-                &D2D1_BITMAP_PROPERTIES1 {
-                    pixelFormat: D2D1_PIXEL_FORMAT {
-                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-                    },
-                    dpiX: 96.,
-                    dpiY: 96.,
-                    ..Default::default()
-                },
-            )?;
-        }
-        Ok(())
-    }
     unsafe fn color(&self, r: f32, g: f32, b: f32, a: f32) {
-        self.brush.SetColor(&D2D1_COLOR_F { r, g, b, a });
+        self.brush.SetColor(&color(r, g, b, a));
     }
-    unsafe fn rect(&self, r: Rect, radius: f32, gray: f32, alpha: f32, border: Option<f32>) {
-        self.color(gray, gray, gray, alpha);
-        let shape = D2D1_ROUNDED_RECT {
-            rect: r.d2(),
-            radiusX: radius,
-            radiusY: radius,
-        };
-        self.dc.FillRoundedRectangle(&shape, &self.brush);
-        if let Some(a) = border {
-            self.color(1., 1., 1., a);
-            self.dc.DrawRoundedRectangle(&shape, &self.brush, 1., None);
-        }
+    unsafe fn fill(&self, r: Rect, radius: f32, c: D2D1_COLOR_F) {
+        self.brush.SetColor(&c);
+        self.dc.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: r.d2(),
+                radiusX: radius,
+                radiusY: radius,
+            },
+            &self.brush,
+        );
     }
-    unsafe fn line(&self, x: f32, y: f32, x2: f32, y2: f32, alpha: f32, width: f32) {
-        self.color(1., 1., 1., alpha);
-        self.dc.DrawLine(
-            D2D_POINT_2F { x, y },
-            D2D_POINT_2F { x: x2, y: y2 },
+    unsafe fn outline(&self, r: Rect, radius: f32, c: D2D1_COLOR_F, width: f32) {
+        self.brush.SetColor(&c);
+        let inset = width / 2.;
+        self.dc.DrawRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: r.inflate(-inset).d2(),
+                radiusX: radius,
+                radiusY: radius,
+            },
             &self.brush,
             width,
             None,
         );
+    }
+    unsafe fn line(&self, x: f32, y: f32, x2: f32, y2: f32, alpha: f32, width: f32) {
+        self.color(1., 1., 1., alpha);
+        self.dc
+            .DrawLine(point(x, y), point(x2, y2), &self.brush, width, &self.stroke);
+    }
+    /// Line height for a font size: titles sit tight, body text breathes.
+    fn line_height(size: f32) -> f32 {
+        (size * if size >= 20. { 1.2 } else { 1.5 }).round()
     }
     unsafe fn text_layout(
         &self,
@@ -683,360 +570,259 @@ impl Renderer {
         size: f32,
         weight: i32,
         width: f32,
-        center: bool,
+        align: DWRITE_TEXT_ALIGNMENT,
+        locale: PCWSTR,
     ) -> Result<IDWriteTextLayout> {
+        // Segoe UI ships with every supported Windows version, in all four languages.
         let format = self.dw.CreateTextFormat(
-            w!("Space Grotesk"),
-            &self.fonts,
+            w!("Segoe UI"),
+            None,
             DWRITE_FONT_WEIGHT(weight),
             DWRITE_FONT_STYLE_NORMAL,
             DWRITE_FONT_STRETCH_NORMAL,
             size,
-            w!("en-us"),
+            locale,
         )?;
-        format.SetTextAlignment(if center {
-            DWRITE_TEXT_ALIGNMENT_CENTER
-        } else {
-            DWRITE_TEXT_ALIGNMENT_LEADING
-        })?;
-        // Small print (the raw error line) sits on a 20px rhythm, everything else on 24px.
-        let (line, baseline) = if size < 13. { (20., 15.) } else { (24., 18.) };
-        format.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line, baseline)?;
+        format.SetTextAlignment(align)?;
+        let line = Self::line_height(size);
+        // Centre Segoe UI's ascent and descent within each line.
+        format.SetLineSpacing(
+            DWRITE_LINE_SPACING_METHOD_UNIFORM,
+            line,
+            line / 2. + 0.414 * size,
+        )?;
         let text: Vec<u16> = text.encode_utf16().collect();
         self.dw.CreateTextLayout(&text, &format, width, 1000.)
     }
-    unsafe fn measure(
+}
+
+/// Text drawing for one frame, in the frame's language.
+struct Text<'a> {
+    r: &'a Renderer,
+    locale: PCWSTR,
+}
+impl Text<'_> {
+    unsafe fn layout(
         &self,
         text: &str,
         size: f32,
         weight: i32,
         width: f32,
-    ) -> Result<DWRITE_TEXT_METRICS> {
-        let l = self.text_layout(text, size, weight, width, false)?;
+        align: DWRITE_TEXT_ALIGNMENT,
+    ) -> Result<IDWriteTextLayout> {
+        self.r
+            .text_layout(text, size, weight, width, align, self.locale)
+    }
+    /// Width of the text on one line, and its height when wrapped to `width`.
+    unsafe fn measure(&self, text: &str, size: f32, weight: i32, width: f32) -> Result<(f32, f32)> {
+        let l = self.layout(text, size, weight, width, DWRITE_TEXT_ALIGNMENT_LEADING)?;
         let mut m = DWRITE_TEXT_METRICS::default();
         l.GetMetrics(&mut m)?;
-        Ok(m)
+        Ok((m.widthIncludingTrailingWhitespace, m.height))
     }
-    unsafe fn text(
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn draw(
         &self,
         text: &str,
-        r: Rect,
+        x: f32,
+        y: f32,
+        width: f32,
         size: f32,
         weight: i32,
-        alpha: f32,
-        center: bool,
+        c: D2D1_COLOR_F,
+        align: DWRITE_TEXT_ALIGNMENT,
     ) -> Result<()> {
-        let layout = self.text_layout(text, size, weight, r.w, center)?;
-        self.color(1., 1., 1., alpha);
-        self.dc.DrawTextLayout(
-            D2D_POINT_2F { x: r.x, y: r.y },
+        if c.a <= 0.001 {
+            return Ok(());
+        }
+        let layout = self.layout(text, size, weight, width, align)?;
+        self.r.brush.SetColor(&c);
+        self.r.dc.DrawTextLayout(
+            point(x, y),
             &layout,
-            &self.brush,
+            &self.r.brush,
             D2D1_DRAW_TEXT_OPTIONS_NONE,
         );
         Ok(())
     }
-    pub unsafe fn draw(&self, v: View<'_>) -> Result<Layout> {
+}
+
+const LEFT: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING;
+const RIGHT: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_TRAILING;
+const MIDDLE: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_CENTER;
+
+/// What the text column shows; each state is one stack of rows.
+enum Body {
+    Text(String),
+    Progress,
+}
+
+impl Renderer {
+    /// The portal: faint spokes and streaks spiralling out of the logo, with bloom.
+    unsafe fn portal(&self, v: &View<'_>, appear: f32, dpi: f32) -> Result<()> {
         let dc = &self.dc;
-        let opacity = model::ease((v.elapsed - 2.5) / 0.8);
-        let mut layout = Layout::default();
-        dc.SetTarget(&self.background);
-        dc.SetDpi(96., 96.);
-        dc.BeginDraw();
-        dc.Clear(Some(&D2D1_COLOR_F {
-            r: 0.,
-            g: 0.,
-            b: 0.,
-            a: 1.,
-        }));
-        let size = self.video.GetSize();
-        let width = size.width * 660. / size.height;
-        dc.DrawBitmap(
-            &self.video,
-            Some(&Rect::new((660. - width) / 2., 0., width, 660.).d2()),
-            1.,
-            D2D1_INTERPOLATION_MODE_LINEAR,
-            None,
-            None,
-        );
-        dc.EndDraw(None, None)?;
-        dc.SetTarget(&self.target);
-        let mut dpi = 0.;
-        self.target.GetDpi(&mut dpi, &mut 0.);
+        let err = v.error_amount;
+        dc.SetTarget(&self.light);
         dc.SetDpi(dpi, dpi);
         dc.BeginDraw();
-        dc.Clear(Some(&D2D1_COLOR_F {
-            r: 0.,
-            g: 0.,
-            b: 0.,
-            a: 1.,
-        }));
+        dc.Clear(Some(&color(0., 0., 0., 0.)));
+        let t = v.portal;
+        let (sin, cos) = (SPIN * t).sin_cos();
+        dc.SetTransform(&Matrix3x2 {
+            M11: cos,
+            M12: sin,
+            M21: -sin,
+            M22: cos,
+            M31: CENTER.0 - CENTER.0 * cos + CENTER.1 * sin,
+            M32: CENTER.1 - CENTER.0 * sin - CENTER.1 * cos,
+        });
+        self.color(
+            mix(1., RED[0], err),
+            mix(1., RED[1], err),
+            mix(1., RED[2], err),
+            appear * 0.07 * (1. - 0.5 * err),
+        );
+        dc.DrawGeometry(&self.fibers, &self.brush, 0.6, None);
+        dc.SetTransform(&Matrix3x2::identity());
+        let spin = SPIN * t;
+        for s in &self.streaks {
+            let cycle = (s.phase + t * s.speed).fract();
+            let head = 1. - cycle * (1. - PORTAL_NEAR);
+            let tail = (head + s.depth).min(1.);
+            let (r_head, r_tail) = (PORTAL_INNER / head, PORTAL_INNER / tail);
+            if r_tail > 700. || r_head - r_tail < 0.5 {
+                continue;
+            }
+            // Born dim at the logo, brightest as they rush past the viewer.
+            let near = 1. - head;
+            let alpha =
+                s.bright * appear * model::ease(cycle / 0.25) * near.powf(0.7) * (1. - 0.6 * err);
+            if alpha < 0.01 {
+                continue;
+            }
+            let angle = s.angle + spin;
+            let geometry = self.factory.CreatePathGeometry()?;
+            let sink = geometry.Open()?;
+            sink.BeginFigure(spiral(angle, r_tail), D2D1_FIGURE_BEGIN_HOLLOW);
+            for k in 1..=6 {
+                sink.AddLine(spiral(angle, mix(r_tail, r_head, k as f32 / 6.)));
+            }
+            sink.EndFigure(D2D1_FIGURE_END_OPEN);
+            sink.Close()?;
+            let width = s.width * (0.45 + 3. * near * near);
+            for (i, brush) in self.streak.iter().enumerate() {
+                let weight = if i == 0 { 1. - err } else { err };
+                if weight < 0.001 {
+                    continue;
+                }
+                brush.SetStartPoint(spiral(angle, r_tail));
+                brush.SetEndPoint(spiral(angle, r_head));
+                brush.SetOpacity(alpha * weight);
+                dc.DrawGeometry(&geometry, brush, width, &self.stroke);
+            }
+        }
+        dc.EndDraw(None, None)?;
+        dc.SetTarget(&self.target);
+        Ok(())
+    }
+    pub unsafe fn draw(&self, v: View<'_>) -> Result<Layout> {
+        let mut dpi = 0.;
+        self.target.GetDpi(&mut dpi, &mut 0.);
+        let appear = model::ease(v.elapsed / 1.2);
+        self.portal(&v, appear, dpi)?;
+        let dc = &self.dc;
+        dc.SetDpi(dpi, dpi);
+        dc.BeginDraw();
+        dc.Clear(Some(&color(0.016, 0.016, 0.018, 1.)));
+        let err = v.error_amount;
+        for (i, halo) in self.halo.iter().enumerate() {
+            let weight = if i == 0 { 1. - err } else { err };
+            if weight > 0.001 {
+                halo.SetOpacity(weight * appear);
+                dc.FillRectangle(&Rect::new(0., 0., WIDTH, HEIGHT).d2(), halo);
+            }
+        }
+        if !self.software {
+            dc.DrawImage(
+                &self.bloom.GetOutput()?,
+                None,
+                None,
+                D2D1_INTERPOLATION_MODE_LINEAR,
+                D2D1_COMPOSITE_MODE_PLUS,
+            );
+        }
         dc.DrawImage(
-            &self.blur.GetOutput()?,
+            &self.light,
             None,
             None,
             D2D1_INTERPOLATION_MODE_LINEAR,
-            D2D1_COMPOSITE_MODE_SOURCE_OVER,
+            D2D1_COMPOSITE_MODE_PLUS,
         );
-        self.rect(Rect::new(0., 0., 660., 660.), 0., 0., 0.4, None);
-        let desc = tr(v.strings, "description");
-        let dh = self.measure(desc, 16., 400, 460.)?.height;
-        let busy = v.model.phase != Phase::Ready;
-        let ea = v.error_amount;
-        // While an error is set, the panel takes the description's slot.
-        const PANEL_TEXT: f32 = 460. - 32. - 20. - 12.;
-        let panel = match &v.model.error {
-            Some(f) => {
-                let progress = match v.model.total {
-                    Some(t) => tr(&v.strings["errors"], "progressOf")
-                        .replace("{downloaded}", &model::bytes(v.model.downloaded))
-                        .replace("{total}", &model::bytes(t)),
-                    None => model::bytes(v.model.downloaded),
-                };
-                let body = tr_error(v.strings, f.kind, "body").replace("{progress}", &progress);
-                let body_h = self.measure(&body, 14.4, 400, PANEL_TEXT)?.height;
-                let raw_h = self.measure(&f.raw, 12.8, 400, PANEL_TEXT)?.height;
-                Some((f, body, body_h, raw_h))
-            }
-            None => None,
+        dc.FillRectangle(
+            &Rect::new(SCRIM_X, 0., WIDTH - SCRIM_X, HEIGHT).d2(),
+            &self.scrim,
+        );
+        self.logo(&v)?;
+        let text = Text {
+            r: self,
+            locale: LOCALES[v.language],
         };
-        let panel_h = panel.as_ref().map_or(dh, |(_, _, body_h, raw_h)| {
-            14. + 24. + body_h + 6. + raw_h + 14.
-        });
-        let slot = dh + (panel_h - dh) * ea;
-        let secondary = panel.as_ref().is_some_and(|(f, ..)| f.kind.cleanup());
-        let header = 4. + 16. + 24. + if v.model.version.is_some() { 36. } else { 0. } + 16. + slot;
-        let controls = if busy {
-            46.
-        } else {
-            47. + if v.previous { 56. } else { 0. }
-        };
-        // Centred like every other state, but never up into the logo's glow.
-        let top = ((660. - header - 32. - controls) / 2.).max(150.);
-        let first = 16. - 12. * v.active_step;
-        let second = 20. - first;
-        self.rect(
-            Rect::new(316., top, first, 4.),
-            2.,
-            1.,
-            opacity * (1. - 0.5 * v.active_step),
-            None,
-        );
-        self.rect(
-            Rect::new(324. + first, top, second, 4.),
-            2.,
-            1.,
-            opacity * (0.5 + 0.5 * v.active_step),
-            None,
-        );
-        let title = v.strings["title"][if busy { "downloading" } else { "default" }]
-            .as_str()
-            .unwrap_or("Hydra Launcher");
-        self.text(
-            title,
-            Rect::new(100., top + 25., 460., 24.),
-            32.,
-            600,
-            opacity,
-            true,
-        )?;
-        let mut y = top + 60.;
-        if let Some(version) = &v.model.version {
-            self.text(
-                &format!("Ver. {version}"),
-                Rect::new(100., top + 56., 460., 24.),
-                13.6,
-                400,
-                opacity * 0.6,
-                true,
-            )?;
-            y += 36.;
-        }
-        if ea < 0.999 {
-            self.text(
-                desc,
-                Rect::new(100., y, 460., dh),
-                16.,
-                400,
-                opacity * 0.8 * (1. - ea),
-                true,
-            )?;
-        }
-        if let Some((f, body, body_h, raw_h)) = &panel {
-            let pa = opacity * ea;
-            self.rect(
-                Rect::new(100., y, 460., panel_h),
-                8.,
-                0.,
-                0.3 * pa,
-                Some(0.12 * pa),
-            );
-            self.icon(f.kind, 116., y + 16., pa)?;
-            let x = 100. + 16. + 20. + 12.;
-            self.text(
-                tr_error(v.strings, f.kind, "title"),
-                Rect::new(x, y + 14., PANEL_TEXT, 24.),
-                15.2,
-                500,
-                pa,
-                false,
-            )?;
-            self.text(
-                body,
-                Rect::new(x, y + 38., PANEL_TEXT, *body_h),
-                14.4,
-                400,
-                pa * 0.7,
-                false,
-            )?;
-            self.text(
-                &f.raw,
-                Rect::new(x, y + 44. + body_h, PANEL_TEXT, *raw_h),
-                12.8,
-                400,
-                pa * 0.45,
-                false,
-            )?;
-        }
-        y += slot + 32.;
-        if busy {
-            self.rect(Rect::new(100., y, 460., 6.), 3., 1., opacity * 0.2, None);
-            self.rect(
-                Rect::new(100., y, 460. * v.progress / 100., 6.),
-                3.,
-                1.,
-                opacity,
-                None,
-            );
-            self.text(
-                &format!("{:.0}%", v.model.percentage()),
-                Rect::new(100., y + 22., 100., 24.),
-                14.4,
-                500,
-                opacity,
-                false,
-            )?;
-            let info = format!(
-                "{} / {}",
-                model::bytes(v.model.downloaded),
-                v.model
-                    .total
-                    .map(model::bytes)
-                    .unwrap_or_else(|| "...".into())
-            );
-            let tw = self.measure(&info, 14.4, 400, 460.)?.width;
-            self.text(
-                &info,
-                Rect::new(560. - tw, y + 22., tw + 1., 24.),
-                14.4,
-                400,
-                opacity * 0.9,
-                false,
-            )?;
-        } else {
-            if v.previous {
-                let label = tr(v.strings, "deletePreviousInstallation");
-                let tw = self.measure(label, 14.4, 400, 428.)?.width;
-                layout.checkbox = Rect::new((660. - tw - 32.) / 2., y + 8., tw + 32., 24.);
-                let x = layout.checkbox.x;
-                self.rect(
-                    Rect::new(x, y + 10., 20., 20.),
-                    4.,
-                    1.,
-                    opacity * (0.1 + 0.1 * v.check_amount),
-                    Some(opacity * (0.3 + 0.2 * v.check_amount)),
-                );
-                if v.checked {
-                    self.line(x + 5., y + 20., x + 9., y + 24., opacity, 2.);
-                    self.line(x + 9., y + 24., x + 15., y + 16., opacity, 2.);
-                }
-                self.text(
-                    label,
-                    Rect::new(x + 32., y + 8., 428., 24.),
-                    14.4,
-                    400,
-                    opacity,
-                    false,
-                )?;
-                y += 56.;
-            }
-            // The Install button becomes Try again while an error is shown; cleanup
-            // failures add Install anyway beside it.
-            let install = tr(v.strings, "startDownload");
-            let retry = tr(v.strings, "tryAgain");
-            let anyway = tr(v.strings, "installAnyway");
-            let iw = self.measure(install, 16., 500, 460.)?.width + 48.;
-            let rw = self.measure(retry, 16., 500, 460.)?.width + 48.;
-            let pw = iw + (rw - iw) * ea;
-            let sw = if secondary {
-                self.measure(anyway, 16., 500, 460.)?.width + 48.
-            } else {
-                0.
+        let mut layout = Layout::default();
+        self.column(&v, &text, &mut layout)?;
+        self.chrome(&v, &mut layout);
+        if let Some(i) = v.focus {
+            let r = match i {
+                0 => layout.minimize,
+                1 => layout.close,
+                2 if v.previous => layout.checkbox,
+                4 => layout.secondary,
+                _ => layout.install,
             };
-            let row = pw + if secondary { (12. + sw) * ea } else { 0. };
-            let x = (660. - row) / 2.;
-            layout.install = Rect::new(x, y, pw, 47.);
-            self.rect(
-                layout.install,
-                6.,
-                1.,
-                opacity * (0.1 + 0.05 * v.hover_amount[0]),
-                Some(opacity * (0.2 + 0.1 * v.hover_amount[0])),
-            );
-            let label = Rect::new(x, y + 11.5, pw, 24.);
-            if ea < 0.999 {
-                self.text(install, label, 16., 500, opacity * (1. - ea), true)?;
-            }
-            if ea > 0.001 {
-                self.text(retry, label, 16., 500, opacity * ea, true)?;
-            }
-            if secondary {
-                let sx = x + pw + 12. * ea;
-                let sa = opacity * ea;
-                layout.secondary = Rect::new(sx, y, sw, 47.);
-                self.rect(
-                    layout.secondary,
-                    6.,
-                    1.,
-                    sa * 0.06 * v.hover_amount[7],
-                    Some(sa * (0.2 + 0.1 * v.hover_amount[7])),
-                );
-                self.text(
-                    anyway,
-                    Rect::new(sx, y + 11.5, sw, 24.),
-                    16.,
-                    500,
-                    sa * 0.8,
-                    true,
-                )?;
-            }
+            self.outline(r.inflate(3.), 6., color(1., 1., 1., 0.6), 1.);
         }
-        // Logo transitions use the same cubic-bezier(0.4,0,0.2,1) as the web UI.
-        let focus = model::ease((v.elapsed - 0.1) / 1.5);
-        let shrink = model::ease((v.elapsed - 1.6) / 1.2);
-        let scale = 1. - 0.65 * shrink;
+        dc.EndDraw(None, None)?;
+        Ok(layout)
+    }
+    unsafe fn logo(&self, v: &View<'_>) -> Result<()> {
+        let dc = &self.dc;
+        let focus = model::ease(v.elapsed / 0.9);
+        let err = v.error_amount;
         Self::property(
             &self.logo_blur,
             D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32,
-            &(20. * (1. - focus)),
+            &(14. * (1. - focus)),
         )?;
-        let center_y = 330. - 242. * shrink;
+        let [r, g, b] = [0, 1, 2].map(|i| mix(1., RED[i], err));
+        Self::property(
+            &self.tint,
+            D2D1_COLORMATRIX_PROP_COLOR_MATRIX.0 as u32,
+            &[
+                r, 0., 0., 0., 0., g, 0., 0., 0., 0., b, 0., 0., 0., 0., 1., 0., 0., 0., 0.,
+            ],
+        )?;
+        Self::property(
+            &self.glow,
+            D2D1_SHADOW_PROP_COLOR.0 as u32,
+            &[r, g, b, mix(0.4, 0.75, err)],
+        )?;
+        // The logo bitmap is 224 x 216 DIPs.
+        let scale = LOGO_WIDTH / 224. * (0.9 + 0.1 * focus);
         dc.SetTransform(&Matrix3x2 {
             M11: scale,
             M12: 0.,
             M21: 0.,
             M22: scale,
-            M31: 330. - 112. * scale,
-            M32: center_y - 108. * scale,
+            M31: CENTER.0 - 112. * scale,
+            M32: CENTER.1 - 108. * scale,
         });
-        // A layer controls opacity for the logo and its shadow together.
+        // A layer fades the logo and its glow together.
         dc.PushLayer(
             &D2D1_LAYER_PARAMETERS1 {
                 contentBounds: D2D_RECT_F {
-                    left: -100.,
-                    top: -100.,
-                    right: 324.,
-                    bottom: 316.,
+                    left: -150.,
+                    top: -150.,
+                    right: 374.,
+                    bottom: 366.,
                 },
                 opacity: focus,
                 maskTransform: Matrix3x2::identity(),
@@ -1052,7 +838,7 @@ impl Renderer {
             D2D1_COMPOSITE_MODE_SOURCE_OVER,
         );
         dc.DrawImage(
-            &self.logo_blur.GetOutput()?,
+            &self.tint.GetOutput()?,
             None,
             None,
             D2D1_INTERPOLATION_MODE_LINEAR,
@@ -1060,104 +846,233 @@ impl Renderer {
         );
         dc.PopLayer();
         dc.SetTransform(&Matrix3x2::identity());
-        let name = LANGUAGES[v.language];
-        let nw = self.measure(name, 14., 500, 200.)?.width;
-        layout.language = Rect::new(20., 20., 18. + 8. + nw + 8. + 16., 24.);
-        self.color(1., 1., 1., opacity);
-        let globe = D2D1_ELLIPSE {
-            point: D2D_POINT_2F { x: 29., y: 29. },
-            radiusX: 6.6,
-            radiusY: 6.6,
+        Ok(())
+    }
+    /// The right-hand column: step marker, title, body and actions.
+    unsafe fn column(&self, v: &View<'_>, text: &Text<'_>, layout: &mut Layout) -> Result<()> {
+        let ui = model::ease((v.elapsed - 0.35) / 0.7);
+        let alpha = ui * v.content;
+        let x = COLUMN_X + 14. * (1. - ui);
+        let w = COLUMN_W;
+        let white = |a: f32| color(1., 1., 1., a * alpha);
+        let s = v.strings;
+        let phase = v.model.phase;
+        let error = v.model.error.as_ref();
+        let installed = matches!(phase, Phase::Done | Phase::Opening | Phase::Finished);
+        let busy = matches!(phase, Phase::Downloading | Phase::Installing);
+        let title = match (error, phase) {
+            (Some(f), _) => tr_error(s, f.kind, "title"),
+            (None, Phase::Downloading) => s["title"]["downloading"].as_str().unwrap_or(""),
+            (None, Phase::Installing) => s["title"]["installing"].as_str().unwrap_or(""),
+            (None, _) if installed => s["title"]["done"].as_str().unwrap_or(""),
+            _ => s["title"]["default"].as_str().unwrap_or("Hydra"),
         };
-        dc.DrawEllipse(&globe, &self.brush, 1.3, None);
-        dc.DrawEllipse(
-            &D2D1_ELLIPSE {
-                radiusX: 3.,
-                ..globe
-            },
-            &self.brush,
-            1.,
-            None,
-        );
-        self.line(22.5, 29., 35.5, 29., opacity, 1.);
-        self.text(
-            name,
-            Rect::new(46., 17., nw + 1., 24.),
-            14.,
-            500,
-            opacity,
-            false,
-        )?;
-        let ax = 54. + nw;
-        let angle = std::f32::consts::PI * v.menu;
-        let (c, s) = (angle.cos(), angle.sin());
-        let rotate = |x: f32, y: f32| (ax + 8. + x * c - y * s, 29. + x * s + y * c);
-        let (a, b) = rotate(-4., -2.);
-        let (c, d) = rotate(0., 2.);
-        let (e, f) = rotate(4., -2.);
-        self.line(a, b, c, d, opacity, 1.2);
-        self.line(c, d, e, f, opacity, 1.2);
-        layout.minimize = Rect::new(564., 20., 30., 30.);
-        layout.close = Rect::new(610., 20., 30., 30.);
-        for (i, r) in [layout.minimize, layout.close].into_iter().enumerate() {
-            self.rect(r, 4., 1., opacity * 0.1 * v.hover_amount[i + 1], None);
+        let body = match error {
+            Some(f) => {
+                let progress = match v.model.total {
+                    Some(t) => tr(&s["errors"], "progressOf")
+                        .replace("{downloaded}", &model::bytes(v.model.downloaded))
+                        .replace("{total}", &model::bytes(t)),
+                    None => model::bytes(v.model.downloaded),
+                };
+                Body::Text(tr_error(s, f.kind, "body").replace("{progress}", &progress))
+            }
+            None if busy => Body::Progress,
+            None if installed => Body::Text(tr(s, "doneMessage").into()),
+            None => Body::Text(tr(s, "description").into()),
+        };
+        // Long error titles step down a size rather than run to three lines.
+        let mut title_size = 32.;
+        let mut title_h = text.measure(title, title_size, 700, w)?.1;
+        if title_h > 2.5 * Self::line_height(title_size) {
+            title_size = 25.;
+            title_h = text.measure(title, title_size, 700, w)?.1;
         }
-        self.line(573., 35., 585., 35., opacity * 0.8, 1.2);
-        self.line(621., 31., 629., 39., opacity * 0.8, 1.2);
-        self.line(629., 31., 621., 39., opacity * 0.8, 1.2);
-        layout.dropdown = Rect::new(20., 42., 180., 182.);
-        if v.menu > 0.001 {
-            let ma = opacity * v.menu;
-            let dy = -10. * (1. - v.menu);
-            let sc = 0.95 + 0.05 * v.menu;
-            dc.SetTransform(&Matrix3x2 {
-                M11: sc,
-                M22: sc,
-                M31: 110. * (1. - sc),
-                M32: 133. * (1. - sc) + dy,
-                ..Matrix3x2::identity()
-            });
-            self.rect(layout.dropdown, 8., 0., ma * 0.6, Some(ma * 0.2));
-            for (i, label) in LANGUAGES.iter().enumerate() {
-                let r = Rect::new(29., 51. + i as f32 * 42., 162., 38.);
-                layout.options[i] = r;
-                if i == v.language || v.hover_amount[i + 3] > 0. {
-                    self.rect(
-                        r,
-                        0.,
-                        1.,
-                        ma * if i == v.language {
-                            0.15
-                        } else {
-                            0.1 * v.hover_amount[i + 3]
-                        },
-                        None,
+        let raw = error.map(|f| f.raw.as_str());
+        let raw_h = match raw {
+            Some(raw) => text.measure(raw, 11.5, 400, w)?.1,
+            None => 0.,
+        };
+        let checkbox = phase == Phase::Ready && v.previous;
+        let actions = !matches!(body, Body::Progress);
+        let body_h = match &body {
+            Body::Text(t) => text.measure(t, 14., 400, w)?.1,
+            // Byte counts and the bar.
+            Body::Progress => 26. + 8. + 3.,
+        };
+        let height = 3.
+            + 18.
+            + title_h
+            + if actions { 12. } else { 20. }
+            + body_h
+            + if raw.is_some() { 6. + raw_h } else { 0. }
+            + if actions { 22. + BUTTON_H } else { 0. }
+            + if actions && checkbox { 20. + 16. } else { 0. };
+        let slide = 6. * (1. - v.content);
+        let mut y = ((HEIGHT - height) / 2.).max(64.) + slide;
+        // Step marker: a bar for the current step, a dot for the other.
+        let first = 3. + 13. * (1. - v.active_step);
+        let second = 19. - first;
+        self.fill(
+            Rect::new(x, y, first, 3.),
+            1.5,
+            color(1., 1., 1., ui * (1. - 0.6 * v.active_step)),
+        );
+        self.fill(
+            Rect::new(x + first + 4., y, second, 3.),
+            1.5,
+            color(1., 1., 1., ui * (0.4 + 0.6 * v.active_step)),
+        );
+        y += 3. + 18.;
+        text.draw(title, x, y, w, title_size, 700, white(1.), LEFT)?;
+        y += title_h + if actions { 12. } else { 20. };
+        match &body {
+            Body::Text(t) => {
+                text.draw(t, x, y, w, 14., 400, white(0.78), LEFT)?;
+                y += body_h;
+            }
+            Body::Progress => {
+                y = self.progress(v, text, x, y, alpha)?;
+            }
+        }
+        if let Some(raw) = raw {
+            y += 6.;
+            text.draw(raw, x, y, w, 11.5, 400, white(0.45), LEFT)?;
+            y += raw_h;
+        }
+        if !actions {
+            return Ok(());
+        }
+        y += 22.;
+        if checkbox {
+            let label = tr(s, "deletePreviousInstallation");
+            let tw = text.measure(label, 13., 400, w - 28.)?.0;
+            layout.checkbox = Rect::new(x, y, 28. + tw, 20.);
+            let c = v.check_amount;
+            let box_rect = Rect::new(x, y + 1., 18., 18.);
+            self.fill(box_rect, 4., color(1., 1., 1., alpha * mix(0.06, 1., c)));
+            self.outline(box_rect, 4., white(0.3 * (1. - c)), 1.);
+            if c > 0.01 {
+                self.brush.SetColor(&color(0.02, 0.02, 0.02, alpha * c));
+                for (a, b) in [((4.5, 9.5), (7.5, 12.5)), ((7.5, 12.5), (13.5, 6.))] {
+                    self.dc.DrawLine(
+                        point(x + a.0, y + 1. + a.1),
+                        point(x + b.0, y + 1. + b.1),
+                        &self.brush,
+                        1.8,
+                        &self.stroke,
                     );
                 }
-                self.text(
-                    label,
-                    Rect::new(41., r.y + 8., 140., 24.),
-                    14.,
-                    if i == v.language { 600 } else { 500 },
-                    ma,
-                    false,
-                )?;
             }
-            dc.SetTransform(&Matrix3x2::identity());
+            text.draw(label, x + 28., y, w - 28., 13., 400, white(0.85), LEFT)?;
+            y += 20. + 16.;
         }
-        if let Some(i) = v.focus {
-            let r = match i {
-                0 => layout.language,
-                1 => layout.minimize,
-                2 => layout.close,
-                3 if v.previous => layout.checkbox,
-                5 => layout.secondary,
-                _ => layout.install,
-            };
-            self.color(1., 1., 1., opacity * 0.6);
-            dc.DrawRectangle(&r.d2(), &self.brush, 1., None);
+        // One primary action per state; cleanup failures add Install anyway.
+        let launching = phase == Phase::Opening || phase == Phase::Finished;
+        let primary = if error.is_some() {
+            tr(s, "tryAgain")
+        } else if installed {
+            tr(s, "openHydra")
+        } else {
+            tr(s, "startDownload")
+        };
+        let secondary = error.is_some_and(|f| f.kind.cleanup()) && phase == Phase::Ready;
+        let pw = if secondary { (w - 10.) / 2. } else { w };
+        layout.install = Rect::new(x, y, pw, BUTTON_H);
+        let enabled = if launching { 0.5 } else { 1. };
+        let shade = mix(0.92, 1., v.hover_amount[0] * enabled);
+        self.fill(
+            layout.install,
+            5.,
+            color(shade, shade, shade * 1.01, alpha * enabled),
+        );
+        text.draw(
+            primary,
+            x,
+            y + (BUTTON_H - Self::line_height(13.)) / 2.,
+            pw,
+            13.,
+            600,
+            color(0.03, 0.03, 0.035, alpha * enabled),
+            MIDDLE,
+        )?;
+        if launching {
+            layout.install = Rect::default();
         }
-        dc.EndDraw(None, None)?;
-        Ok(layout)
+        if secondary {
+            let sx = x + pw + 10.;
+            layout.secondary = Rect::new(sx, y, pw, BUTTON_H);
+            self.fill(layout.secondary, 5., white(0.08 * v.hover_amount[3]));
+            self.outline(layout.secondary, 5., white(0.28), 1.);
+            text.draw(
+                tr(s, "installAnyway"),
+                sx,
+                y + (BUTTON_H - Self::line_height(13.)) / 2.,
+                pw,
+                13.,
+                600,
+                white(0.9),
+                MIDDLE,
+            )?;
+        }
+        Ok(())
+    }
+    /// Download progress: byte counts, percentage and bar.
+    unsafe fn progress(
+        &self,
+        v: &View<'_>,
+        text: &Text<'_>,
+        x: f32,
+        mut y: f32,
+        alpha: f32,
+    ) -> Result<f32> {
+        let w = COLUMN_W;
+        let white = |a: f32| color(1., 1., 1., a * alpha);
+        let s = v.strings;
+        let m = v.model;
+        // The download's bytes, then the unpacked ones.
+        let (done, total) = if m.phase == Phase::Installing {
+            // Nothing to count until the zip's contents are known.
+            (m.unpacked, Some(m.unpacked_total).filter(|t| *t > 0))
+        } else {
+            (m.downloaded, m.total)
+        };
+        let bytes = match total {
+            Some(t) => tr(&s["errors"], "progressOf")
+                .replace("{downloaded}", &model::bytes(done))
+                .replace("{total}", &model::bytes(t)),
+            None => model::bytes(done),
+        };
+        text.draw(&bytes, x, y + 7., w, 12., 400, white(0.65), LEFT)?;
+        if total.is_some() {
+            text.draw(
+                &format!("{:.0}%", m.percentage()),
+                x,
+                y,
+                w,
+                20.,
+                700,
+                white(1.),
+                RIGHT,
+            )?;
+        }
+        y += 26. + 8.;
+        self.fill(Rect::new(x, y, w, 3.), 1.5, white(0.14));
+        self.fill(Rect::new(x, y, w * v.progress / 100., 3.), 1.5, white(1.));
+        Ok(y + 3.)
+    }
+    /// The window buttons.
+    unsafe fn chrome(&self, v: &View<'_>, layout: &mut Layout) {
+        let ui = model::ease((v.elapsed - 0.35) / 0.7);
+        layout.minimize = Rect::new(WIDTH - 76., 12., 30., 30.);
+        layout.close = Rect::new(WIDTH - 42., 12., 30., 30.);
+        for (i, r) in [layout.minimize, layout.close].into_iter().enumerate() {
+            self.fill(r, 5., color(1., 1., 1., 0.1 * ui * v.hover_amount[i + 1]));
+        }
+        let (mx, my) = (layout.minimize.x + 15., layout.minimize.y + 15.);
+        self.line(mx - 5., my, mx + 5., my, 0.75 * ui, 1.2);
+        let (cx, cy) = (layout.close.x + 15., layout.close.y + 15.);
+        self.line(cx - 4.5, cy - 4.5, cx + 4.5, cy + 4.5, 0.75 * ui, 1.2);
+        self.line(cx + 4.5, cy - 4.5, cx - 4.5, cy + 4.5, 0.75 * ui, 1.2);
     }
 }

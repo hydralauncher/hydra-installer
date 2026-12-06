@@ -1,18 +1,23 @@
 {
   "title": {
     "downloading": "Downloading Hydra",
-    "ready": "Ready to Install",
-    "default": "Hydra Launcher"
+    "installing": "Installing Hydra",
+    "done": "All done",
+    "default": "Hydra"
   },
   "description": "We need to download a few additional components to ensure everything runs smoothly.",
   "startDownload": "Install Hydra",
-  "runInstaller": "Run Installer",
-  "downloadCompleteMessage": "Download complete! Click below to run the installer.",
-  "replayAnimation": "Replay Animation",
+  "doneMessage": "Hydra is installed. You'll find it on your desktop.",
+  "openHydra": "Open Hydra",
   "deletePreviousInstallation": "Delete content from previous installations",
-  "selectLanguage": "Select language",
   "tryAgain": "Try again",
   "installAnyway": "Install anyway",
+  "uninstall": {
+    "confirm": "Uninstall Hydra? Your library, saves and settings stay on this PC.",
+    "done": "Hydra was uninstalled.",
+    "inUse": "Hydra is still open. Close it, then try again.",
+    "failed": "Hydra couldn't be uninstalled completely."
+  },
   "errors": {
     "hydraRunning": {
       "title": "Hydra is still running",
@@ -38,6 +43,10 @@
       "title": "Couldn't find the latest release",
       "body": "The release information Hydra received was incomplete. This usually fixes itself in a few minutes."
     },
+    "verifyFailed": {
+      "title": "The download didn't check out",
+      "body": "Hydra's files didn't match their signature, so nothing was installed. Try again in a few minutes."
+    },
     "interrupted": {
       "title": "Download interrupted",
       "body": "The connection dropped at {progress}. The download starts over when you try again."
@@ -47,12 +56,16 @@
       "body": "Free up space on your Windows drive, then try again."
     },
     "fileError": {
-      "title": "Couldn't save the installer",
-      "body": "Windows blocked writing to your Temp folder. Check your antivirus, then try again."
+      "title": "Couldn't save Hydra's files",
+      "body": "Windows blocked writing Hydra's files. Check your antivirus, then try again."
+    },
+    "installFailed": {
+      "title": "Couldn't install Hydra",
+      "body": "Hydra may still be open. Close it, then try again."
     },
     "launchFailed": {
-      "title": "The installer didn't start",
-      "body": "Windows or your antivirus stopped the installer from opening. Try again and allow it to run."
+      "title": "Hydra didn't open",
+      "body": "Windows or your antivirus stopped Hydra from opening. Try again and allow it to run."
     },
     "unknown": {
       "title": "Something went wrong",

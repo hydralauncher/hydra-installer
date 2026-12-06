@@ -1,18 +1,23 @@
 {
   "title": {
     "downloading": "Baixando Hydra",
-    "ready": "Pronto para Instalar",
-    "default": "Hydra Launcher"
+    "installing": "Instalando Hydra",
+    "done": "Tudo pronto",
+    "default": "Hydra"
   },
   "description": "Precisamos baixar alguns componentes adicionais para garantir que tudo funcione perfeitamente.",
   "startDownload": "Instalar Hydra",
-  "runInstaller": "Executar Instalador",
-  "downloadCompleteMessage": "Download completo! Clique abaixo para executar o instalador.",
-  "replayAnimation": "Repetir Animação",
+  "doneMessage": "O Hydra está instalado. Você encontra o atalho na sua área de trabalho.",
+  "openHydra": "Abrir Hydra",
   "deletePreviousInstallation": "Excluir conteúdo de instalações anteriores",
-  "selectLanguage": "Selecionar idioma",
   "tryAgain": "Tentar novamente",
   "installAnyway": "Instalar mesmo assim",
+  "uninstall": {
+    "confirm": "Desinstalar o Hydra? Sua biblioteca, seus saves e suas configurações continuam neste PC.",
+    "done": "O Hydra foi desinstalado.",
+    "inUse": "O Hydra ainda está aberto. Feche-o e tente novamente.",
+    "failed": "Não foi possível desinstalar o Hydra completamente."
+  },
   "errors": {
     "hydraRunning": {
       "title": "O Hydra ainda está aberto",
@@ -38,6 +43,10 @@
       "title": "Não foi possível encontrar a versão mais recente",
       "body": "As informações de versão recebidas estavam incompletas. Isso costuma se resolver em alguns minutos."
     },
+    "verifyFailed": {
+      "title": "O download não pôde ser verificado",
+      "body": "Os arquivos do Hydra não correspondem à assinatura, então nada foi instalado. Tente novamente em alguns minutos."
+    },
     "interrupted": {
       "title": "Download interrompido",
       "body": "A conexão caiu em {progress}. O download recomeça do zero ao tentar novamente."
@@ -47,12 +56,16 @@
       "body": "Libere espaço na unidade do Windows e tente novamente."
     },
     "fileError": {
-      "title": "Não foi possível salvar o instalador",
-      "body": "O Windows bloqueou a gravação na pasta Temp. Verifique seu antivírus e tente novamente."
+      "title": "Não foi possível salvar os arquivos do Hydra",
+      "body": "O Windows bloqueou a gravação dos arquivos do Hydra. Verifique seu antivírus e tente novamente."
+    },
+    "installFailed": {
+      "title": "Não foi possível instalar o Hydra",
+      "body": "O Hydra pode estar aberto. Feche-o e tente novamente."
     },
     "launchFailed": {
-      "title": "O instalador não abriu",
-      "body": "O Windows ou seu antivírus impediu o instalador de abrir. Tente novamente e permita a execução."
+      "title": "O Hydra não abriu",
+      "body": "O Windows ou seu antivírus impediu o Hydra de abrir. Tente novamente e permita a execução."
     },
     "unknown": {
       "title": "Algo deu errado",

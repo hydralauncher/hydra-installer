@@ -2,51 +2,155 @@ use serde::Deserialize;
 use std::{
     fmt,
     io::{self, Read, Write},
+    path::PathBuf,
 };
 
-pub const STATS_URL: &str = "https://hydra-api-us-east-1.losbroxas.org/stats";
+/// hydra-api's Hydra Neo release feed: the signed manifests of the newest
+/// stable release and the newest prerelease.
+pub const RELEASES_URL: &str = "https://hydra-api-us-east-1.losbroxas.org/neo/releases";
+/// The public half of the key hydra-neo's release workflow signs manifests
+/// with (raw Ed25519, base64): hydra-neo's `HYDRA_UPDATE_PUBLIC_KEY`, which
+/// Neo itself checks updates with.
+pub const RELEASE_KEY: &str = "wD/ZM613wk43v9bzUguQbOqbDxbVpjzWDf+oI7XQE4Q=";
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Stats {
-    latest_release: Release,
+struct Envelope {
+    #[serde(default)]
+    stable: Option<Signed>,
+    #[serde(default)]
+    beta: Option<Signed>,
 }
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Release {
-    tag_name: String,
-    assets: Vec<Asset>,
+struct Signed {
+    manifest: String,
+    signature: String,
+}
+/// What the installer reads of a release manifest (hydra-neo's
+/// `tools/release/manifest.py`, schema 1).
+#[derive(Deserialize)]
+struct Manifest {
+    schema: u32,
+    version: String,
+    #[serde(default)]
+    rollout: Rollout,
+    #[serde(default)]
+    artifacts: Vec<Artifact>,
+    #[serde(default)]
+    pulled: Vec<String>,
+}
+#[derive(Deserialize, Default)]
+struct Rollout {
+    #[serde(default)]
+    halted: bool,
 }
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Asset {
-    name: String,
-    browser_download_url: String,
+struct Artifact {
+    platform: String,
+    arch: String,
+    kind: String,
+    url: String,
+    sha512: String,
+    #[serde(default)]
+    size: Option<u64>,
 }
 
-pub fn release(json: &[u8]) -> Result<(String, String), String> {
-    let stats: Stats =
-        serde_json::from_slice(json).map_err(|e| format!("Invalid release response: {e}"))?;
-    let asset = stats
-        .latest_release
-        .assets
-        .into_iter()
-        .find(|a| a.name.ends_with("-setup.exe"))
-        .ok_or("Setup executable not found in latest release assets")?;
-    if !asset.browser_download_url.starts_with("https://") {
-        return Err("Installer URL must use HTTPS".into());
+/// The Hydra Neo build to install.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Package {
+    pub version: String,
+    pub url: String,
+    pub sha512: Vec<u8>,
+    pub size: Option<u64>,
+}
+
+/// Standard base64, padding optional.
+pub fn base64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in text.trim().trim_end_matches('=').bytes() {
+        let value = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        acc = (acc << 6 | value as u32) & 0xFFFF;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
     }
-    Ok((
-        stats.latest_release.tag_name.trim_start_matches('v').into(),
-        asset.browser_download_url,
-    ))
+    Some(out)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+fn same_version(a: &str, b: &str) -> bool {
+    a.trim().trim_start_matches('v') == b.trim().trim_start_matches('v')
+}
+
+/// The build to install from the release feed: the stable release, else
+/// the prerelease, once every manifest's signature checks out with `key`.
+/// Pulled versions and halted rollouts are never installed.
+pub fn release(json: &[u8], key: &[u8]) -> Result<Package, Failure> {
+    let bad = |e: String| Failure::new(Kind::BadRelease, e);
+    let envelope: Envelope =
+        serde_json::from_slice(json).map_err(|e| bad(format!("Invalid release feed: {e}")))?;
+    let key = ed25519_compact::PublicKey::from_slice(key)
+        .map_err(|_| bad("Invalid release key".into()))?;
+    let mut manifests = Vec::new();
+    for signed in [envelope.stable, envelope.beta].into_iter().flatten() {
+        let signature = base64(&signed.signature)
+            .and_then(|s| ed25519_compact::Signature::from_slice(&s).ok())
+            .ok_or_else(|| Failure::new(Kind::VerifyFailed, "Malformed release signature"))?;
+        key.verify(signed.manifest.as_bytes(), &signature)
+            .map_err(|_| Failure::new(Kind::VerifyFailed, "Release signature does not match"))?;
+        let manifest: Manifest = serde_json::from_str(&signed.manifest)
+            .map_err(|e| bad(format!("Invalid release manifest: {e}")))?;
+        if manifest.schema != 1 {
+            return Err(bad(format!(
+                "Release manifest schema {} is not supported",
+                manifest.schema
+            )));
+        }
+        manifests.push(manifest);
+    }
+    let pulled: Vec<&str> = manifests
+        .iter()
+        .flat_map(|m| m.pulled.iter().map(String::as_str))
+        .collect();
+    manifests
+        .iter()
+        .filter(|m| !m.rollout.halted && !pulled.iter().any(|p| same_version(p, &m.version)))
+        .find_map(|m| {
+            let artifact = m.artifacts.iter().find(|a| {
+                a.platform == "windows"
+                    && a.arch == "x64"
+                    && a.kind == "zip"
+                    && a.url.starts_with("https://")
+            })?;
+            Some(Package {
+                version: m.version.clone(),
+                url: artifact.url.clone(),
+                sha512: base64(&artifact.sha512).filter(|h| h.len() == 64)?,
+                size: artifact.size,
+            })
+        })
+        .ok_or_else(|| bad("No Hydra release for Windows x64 is available".into()))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Phase {
+    #[default]
     Ready,
     Downloading,
-    Launching,
+    /// Unpacking into the user's programs folder.
+    Installing,
+    /// Installed: "All done".
+    Done,
+    /// Starting Hydra Neo from the done screen.
+    Opening,
     Finished,
 }
 /// What went wrong, in terms the interface can explain. Each variant maps to a
@@ -59,24 +163,30 @@ pub enum Kind {
     Unreachable,
     ServerError,
     BadRelease,
+    /// The manifest's signature or the download's SHA-512 did not match.
+    VerifyFailed,
     Interrupted,
     DiskFull,
     FileError,
+    /// The app folder could not be replaced, usually because Hydra is open.
+    InstallFailed,
     LaunchFailed,
     Unknown,
     Cancelled,
 }
 impl Kind {
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 14] = [
         Kind::HydraRunning,
         Kind::CleanupFailed,
         Kind::Offline,
         Kind::Unreachable,
         Kind::ServerError,
         Kind::BadRelease,
+        Kind::VerifyFailed,
         Kind::Interrupted,
         Kind::DiskFull,
         Kind::FileError,
+        Kind::InstallFailed,
         Kind::LaunchFailed,
         Kind::Unknown,
         Kind::Cancelled,
@@ -90,9 +200,11 @@ impl Kind {
             Kind::Unreachable => "unreachable",
             Kind::ServerError => "serverError",
             Kind::BadRelease => "badRelease",
+            Kind::VerifyFailed => "verifyFailed",
             Kind::Interrupted => "interrupted",
             Kind::DiskFull => "diskFull",
             Kind::FileError => "fileError",
+            Kind::InstallFailed => "installFailed",
             Kind::LaunchFailed => "launchFailed",
             Kind::Unknown | Kind::Cancelled => "unknown",
         }
@@ -129,60 +241,96 @@ pub fn disk_kind(e: &io::Error) -> Kind {
 }
 #[derive(Debug)]
 pub enum Event {
-    Version(String),
+    /// Bytes downloaded, of the total when known.
     Progress(u64, Option<u64>),
-    Launching,
+    /// Bytes unpacked, of the total.
+    Unpacking(u64, u64),
+    /// Installed; the path is Hydra Neo's executable.
+    Installed(PathBuf),
     Finished,
     Error(Failure),
 }
+#[derive(Default)]
 pub struct Model {
     pub phase: Phase,
     pub downloaded: u64,
     pub total: Option<u64>,
-    pub version: Option<String>,
+    pub unpacked: u64,
+    pub unpacked_total: u64,
     pub error: Option<Failure>,
-}
-impl Default for Model {
-    fn default() -> Self {
-        Self {
-            phase: Phase::Ready,
-            downloaded: 0,
-            total: None,
-            version: None,
-            error: None,
-        }
-    }
+    /// The installed executable, opened from the done screen.
+    pub app: Option<PathBuf>,
 }
 impl Model {
-    pub fn start(&mut self) -> bool {
+    /// Starts an attempt; false when one is already going. With `downloaded`,
+    /// an earlier attempt's download is at hand, so this one opens on
+    /// "Installing" instead of passing through "Downloading".
+    pub fn start(&mut self, downloaded: bool) -> bool {
         if self.phase != Phase::Ready {
             return false;
         }
-        self.phase = Phase::Downloading;
+        self.phase = if downloaded {
+            Phase::Installing
+        } else {
+            Phase::Downloading
+        };
         self.downloaded = 0;
         self.total = None;
+        self.unpacked = 0;
+        self.unpacked_total = 0;
+        self.error = None;
+        true
+    }
+    /// Moves from the done screen to opening Hydra; false in any other phase.
+    pub fn open(&mut self) -> bool {
+        if self.phase != Phase::Done || self.app.is_none() {
+            return false;
+        }
+        self.phase = Phase::Opening;
         self.error = None;
         true
     }
     pub fn event(&mut self, event: Event) {
         match event {
-            Event::Version(v) => self.version = Some(v),
             Event::Progress(n, t) => {
+                // The download at hand could not be used after all.
+                if self.phase == Phase::Installing {
+                    self.phase = Phase::Downloading;
+                }
                 self.downloaded = n;
                 self.total = t;
             }
-            Event::Launching => self.phase = Phase::Launching,
+            Event::Unpacking(n, t) => {
+                self.phase = Phase::Installing;
+                self.unpacked = n;
+                self.unpacked_total = t;
+            }
+            Event::Installed(path) => {
+                self.app = Some(path);
+                self.phase = Phase::Done;
+            }
             Event::Finished => self.phase = Phase::Finished,
             Event::Error(e) => {
+                // Hydra stays installed when it fails to open: trying again reopens it.
+                self.phase = if self.app.is_some() && e.kind == Kind::LaunchFailed {
+                    Phase::Done
+                } else {
+                    Phase::Ready
+                };
                 self.error = Some(e);
-                self.phase = Phase::Ready;
             }
         }
     }
+    /// Progress of the current step: the download, then the unpacking.
     pub fn percentage(&self) -> f32 {
-        self.total.filter(|n| *n > 0).map_or(0., |n| {
-            (self.downloaded as f64 / n as f64 * 100.).min(100.) as f32
-        })
+        let (done, total) = match self.phase {
+            Phase::Installing => (self.unpacked, Some(self.unpacked_total)),
+            Phase::Done | Phase::Opening | Phase::Finished => return 100.,
+            _ => (self.downloaded, self.total),
+        };
+        total
+            .filter(|n| *n > 0)
+            .map_or(0., |n| (done as f64 / n as f64 * 100.).min(100.) as f32)
     }
 }
 
@@ -246,7 +394,9 @@ pub fn bytes(n: u64) -> String {
         size /= 1024.;
         i += 1;
     }
-    format!("{:.0} {}", size, ["B", "KB", "MB", "GB", "TB"][i])
+    // Megabytes and up keep one decimal so download progress visibly moves.
+    let digits = if i >= 2 { 1 } else { 0 };
+    format!("{:.*} {}", digits, size, ["B", "KB", "MB", "GB", "TB"][i])
 }
 pub fn ease(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
@@ -267,23 +417,170 @@ pub fn ease(t: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn encode(bytes: &[u8]) -> String {
+        const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let n = chunk
+                .iter()
+                .enumerate()
+                .fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+            for i in 0..4 {
+                if i <= chunk.len() {
+                    out.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+                } else {
+                    out.push('=');
+                }
+            }
+        }
+        out
+    }
+    fn signed(keys: &ed25519_compact::KeyPair, manifest: &str) -> String {
+        let signature = keys.sk.sign(manifest, None);
+        serde_json::json!({ "manifest": manifest, "signature": encode(signature.as_ref()) })
+            .to_string()
+    }
+    fn manifest(version: &str, extra: &str) -> String {
+        format!(
+            r#"{{"schema":1,"version":"{version}","channel":"stable","rollout":{{"halted":false}},"artifacts":[{{"platform":"linux","arch":"x64","kind":"deb","url":"https://b/x.deb","sha512":"{h}"}},{{"platform":"windows","arch":"x64","kind":"zip","url":"https://b/{version}.zip","sha512":"{h}","size":42}}],"pulled":[]{extra}}}"#,
+            h = encode(&[9; 64])
+        )
+    }
+    #[test]
+    fn base64_round_trip() {
+        for len in 0..70 {
+            let bytes: Vec<u8> = (0..len as u8).map(|i| i.wrapping_mul(37)).collect();
+            assert_eq!(base64(&encode(&bytes)).unwrap(), bytes);
+        }
+        assert!(base64("not base64!").is_none());
+    }
     #[test]
     fn release_selection() {
-        let (v,url)=release(br#"{"latestRelease":{"tagName":"v3.0","assets":[{"name":"x.zip","browserDownloadUrl":"https://a/x"},{"name":"hydra-setup.exe","browserDownloadUrl":"https://a/setup.exe"}]}}"#).unwrap();
-        assert_eq!(v, "3.0");
-        assert_eq!(url, "https://a/setup.exe");
-        assert!(release(br#"{"latestRelease":{"tagName":"v3","assets":[]}}"#).is_err());
-        assert!(release(b"bad json").is_err());
+        let keys = ed25519_compact::KeyPair::from_seed(ed25519_compact::Seed::new([7; 32]));
+        let key = keys.pk.as_ref();
+        let feed = |stable: Option<String>, beta: Option<String>| {
+            format!(
+                r#"{{"stable":{},"beta":{}}}"#,
+                stable.unwrap_or("null".into()),
+                beta.unwrap_or("null".into())
+            )
+        };
+        let stable = signed(&keys, &manifest("4.5.0", ""));
+        let beta = signed(&keys, &manifest("4.6.0-beta.1", ""));
+        // Stable first, its Windows x64 zip.
+        let package = release(
+            feed(Some(stable.clone()), Some(beta.clone())).as_bytes(),
+            key,
+        )
+        .unwrap();
+        assert_eq!(package.version, "4.5.0");
+        assert_eq!(package.url, "https://b/4.5.0.zip");
+        assert_eq!(package.sha512, vec![9; 64]);
+        assert_eq!(package.size, Some(42));
+        // Only a prerelease: install it.
+        let package = release(feed(None, Some(beta.clone())).as_bytes(), key).unwrap();
+        assert_eq!(package.version, "4.6.0-beta.1");
+        // A pulled or halted stable falls back to the prerelease.
+        let pulled = signed(
+            &keys,
+            &manifest("4.6.0-beta.1", "").replace(r#""pulled":[]"#, r#""pulled":["4.5.0"]"#),
+        );
+        let package = release(feed(Some(stable.clone()), Some(pulled)).as_bytes(), key).unwrap();
+        assert_eq!(package.version, "4.6.0-beta.1");
+        let halted = signed(
+            &keys,
+            &manifest("4.5.0", "").replace(r#""halted":false"#, r#""halted":true"#),
+        );
+        assert_eq!(
+            release(feed(Some(halted.clone()), None).as_bytes(), key)
+                .unwrap_err()
+                .kind,
+            Kind::BadRelease
+        );
+        // Nothing installable, or not a feed at all.
+        assert_eq!(
+            release(feed(None, None).as_bytes(), key).unwrap_err().kind,
+            Kind::BadRelease
+        );
+        assert_eq!(
+            release(b"bad json", key).unwrap_err().kind,
+            Kind::BadRelease
+        );
+        // A manifest changed after signing, or signed with another key, is refused.
+        let tampered = stable.replace("https://b/4.5.0.zip", "https://evil/4.5.0.zip");
+        assert_eq!(
+            release(feed(Some(tampered), None).as_bytes(), key)
+                .unwrap_err()
+                .kind,
+            Kind::VerifyFailed
+        );
+        let other = ed25519_compact::KeyPair::from_seed(ed25519_compact::Seed::new([8; 32]));
+        assert_eq!(
+            release(
+                feed(Some(signed(&other, &manifest("4.5.0", ""))), None).as_bytes(),
+                key
+            )
+            .unwrap_err()
+            .kind,
+            Kind::VerifyFailed
+        );
+    }
+    #[test]
+    fn verifies_the_real_feed() {
+        // hydra-api's /neo/releases as served on 2026-11-27 (only a prerelease).
+        let feed = include_bytes!("../tests/fixtures/neo-releases.json");
+        let package = release(feed, &base64(RELEASE_KEY).unwrap()).unwrap();
+        assert_eq!(package.version, "4.4.1-beta.4");
+        assert!(package.url.ends_with("-windows-x64.zip"));
     }
     #[test]
     fn duplicate_and_retry() {
         let mut m = Model::default();
-        assert!(m.start());
-        assert!(!m.start());
+        assert!(m.start(false));
+        assert!(!m.start(false));
         m.event(Event::Error(Failure::new(Kind::Offline, "offline")));
         assert_eq!(m.phase, Phase::Ready);
-        assert!(m.start());
+        assert!(m.start(false));
         assert!(m.error.is_none());
+    }
+    #[test]
+    fn install_steps_through_to_done() {
+        let mut m = Model::default();
+        assert!(!m.open());
+        assert!(m.start(false));
+        m.event(Event::Progress(50, Some(100)));
+        assert_eq!(m.percentage(), 50.);
+        m.event(Event::Unpacking(1, 4));
+        assert_eq!(m.phase, Phase::Installing);
+        assert_eq!(m.percentage(), 25.);
+        m.event(Event::Installed(PathBuf::from("Hydra Neo.exe")));
+        assert_eq!(m.phase, Phase::Done);
+        assert_eq!(m.percentage(), 100.);
+        assert!(!m.start(false));
+        assert!(m.open());
+        assert!(!m.open());
+        m.event(Event::Error(Failure::new(Kind::LaunchFailed, "blocked")));
+        assert_eq!(m.phase, Phase::Done);
+        assert!(m.open());
+        m.event(Event::Finished);
+        assert_eq!(m.phase, Phase::Finished);
+    }
+    #[test]
+    fn retry_with_a_download_at_hand_skips_downloading() {
+        let mut m = Model::default();
+        assert!(m.start(true));
+        assert_eq!(m.phase, Phase::Installing);
+        assert_eq!(m.percentage(), 0.);
+        m.event(Event::Unpacking(1, 4));
+        assert_eq!(m.phase, Phase::Installing);
+        m.event(Event::Error(Failure::new(Kind::InstallFailed, "in use")));
+        // The download turned out to be outdated: back to downloading.
+        assert!(m.start(true));
+        m.event(Event::Progress(10, Some(100)));
+        assert_eq!(m.phase, Phase::Downloading);
+        assert_eq!(m.percentage(), 10.);
+        m.event(Event::Unpacking(4, 4));
+        assert_eq!(m.phase, Phase::Installing);
     }
     #[test]
     fn download_boundaries() {
@@ -335,6 +632,7 @@ mod tests {
     fn formatting() {
         assert_eq!(bytes(0), "0 B");
         assert_eq!(bytes(1536), "2 KB");
+        assert_eq!(bytes(88_394_957), "84.3 MB");
         assert!(ease(0.).abs() < 0.001);
         assert!((ease(1.) - 1.).abs() < 0.001);
     }
