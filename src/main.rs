@@ -764,10 +764,6 @@ unsafe fn run() -> std::result::Result<(), String> {
         )
         .map_err(platform::err)?;
         let window = OwnedWindow(hwnd);
-        if !app.borrow().preview {
-            // Leftovers of earlier runs, off the UI thread.
-            std::thread::spawn(platform::sweep);
-        }
         {
             let mut a = app.borrow_mut();
             // Windows 11 rounds the borderless window like any other; older versions ignore this.

@@ -138,30 +138,32 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   the swap until the shortcuts and the installed-apps entry are written; the
   uninstall, for all it removes. Each waits up to 30 seconds for the other.
 - A swap that was interrupted between its two renames (a crash, a power cut) leaves no
-  `Hydra Neo` folder, only its `.old-*` copy. The next start puts the newest complete
-  copy back (`platform::recover`) before it sweeps leftovers.
+  `Hydra Neo` folder, only its `.old-*` copy. The next install or uninstall puts the
+  newest complete copy back (`platform::recover`) before it sweeps leftovers.
 - The installer copies itself into the app folder as `Uninstall Hydra.exe` and
   lists Hydra Neo under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\HydraNeo`
   (name, icon, folder, size, `UninstallString` and `QuietUninstallString`; no version,
   since Neo updates itself). Neo's updater replaces only the files in its releases, so
   the uninstaller survives updates.
-- `--uninstall` asks first, then copies itself to a temporary folder and runs from
-  there (`--detached`), since a running program can't delete its own folder. It
-  renames the app folder aside before deleting it, so while Hydra is open nothing is
-  removed; then it deletes both shortcuts and the installed-apps entry. Neo's data
-  folder stays. The temporary copy can't delete itself while it runs, so it stays in
-  Temp; no shell command is involved.
-- Each installer start and each uninstall sweeps what earlier runs left behind
-  (`platform::sweep`): `HydraInstaller-uninstall-*` copies at once (a copy that is
-  still running can't be deleted), and, once a day old, `HydraInstaller-download-*`
-  and `HydraInstaller-assets-*` folders in Temp and interrupted `Hydra Neo.partial-*`,
-  `.old-*` and `.removing-*` folders in the programs folder. The programs folder is
+- `--uninstall` asks first, then renames the app folder aside, so while Hydra is open
+  nothing is removed. A running program can't be deleted, but Windows lets it be
+  renamed, so the uninstaller moves itself out of that folder into a
+  `HydraInstaller-uninstall-*` folder in Temp (`uninstall::step_out`; if Temp is on
+  another drive, a `Hydra Neo.removing-*` folder in the programs folder), then
+  deletes the rest, both shortcuts and the installed-apps entry. Neo's data folder
+  stays. The uninstaller starts no process and runs no shell command.
+- Each install (once Install Hydra is clicked) and each uninstall sweeps what earlier
+  runs left behind (`platform::sweep`): `HydraInstaller-uninstall-*` folders at once
+  (an uninstaller that is still running can't be deleted), and, once a day old,
+  `HydraInstaller-download-*` and `HydraInstaller-assets-*` folders in Temp and
+  interrupted `Hydra Neo.partial-*`, `.old-*` and `.removing-*` folders in the
+  programs folder. The programs folder is
   skipped while an install or an uninstall holds the lock. An uninstall also removes
   `.old-*` copies, before the app itself, so none is put back afterwards; one it can't
   move stops the uninstall with the app untouched.
-- The installer starts only two programs: Hydra Neo (ShellExecuteEx, from All done)
-  and its own uninstaller copy (CreateProcessW). It never starts `cmd` or any other
-  console program, so no console window can appear.
+- The installer starts only one program: Hydra Neo (ShellExecuteEx, from All done).
+  It never starts a copy of itself, `cmd` or any other console program, so no console
+  window can appear.
 - The language follows the Windows user language, with English fallback. There is no
   language menu.
 - Open Hydra starts Hydra Neo and keeps the installer open until Hydra's window has
@@ -173,6 +175,9 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   topmost, so Windows and antivirus prompts can appear above it.
 - Only the release feed and the download use the network, through WinHTTP and the
   system proxy and certificate store. The UI opens offline.
+- Starting the installer changes nothing on disk; it only checks whether Neo's data
+  folders exist. Files are written, swept or recycled only once Install Hydra is
+  clicked.
 - Optional cleanup sends Neo's data folder, `hydra-neo` in Roaming AppData, to the
   Recycle Bin, and `hydralauncher-native` too, the folder installs the Neo betas
   started keep using. The Electron app's `hydralauncher` folder is left alone,

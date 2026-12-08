@@ -1,12 +1,12 @@
 //! `--uninstall`: what Windows' installed apps list runs to remove Hydra Neo.
 //!
-//! The uninstaller is this executable, copied into Hydra Neo's folder. A
-//! running program can't delete its own folder, so after the user confirms it
-//! copies itself to a temporary folder and runs from there (`--detached`).
-//! That copy removes the app folder, the shortcuts and the installed-apps
-//! entry, and keeps the user's data. It can't delete itself while it runs,
-//! so it stays in Temp until the next installer or uninstaller run sweeps it
-//! (`platform::sweep`), or Windows cleans Temp: no shell command involved.
+//! The uninstaller is this executable, copied into Hydra Neo's folder. After
+//! the user confirms, it renames the app folder aside, moves itself out of it
+//! to a folder in Temp (a running program can't be deleted, but Windows lets
+//! it be renamed), and deletes the rest. Then it removes the shortcuts and the
+//! installed-apps entry, and keeps the user's data. It starts no other
+//! process. The moved file stays in Temp until the next installer or
+//! uninstaller run sweeps it (`platform::sweep`), or Windows cleans Temp.
 //! `--quiet` skips every dialog (the entry's `QuietUninstallString`).
 use crate::platform::{self, wide, Lock, APP_NAME, BACKUP, LOCK_PATIENCE, UNINSTALL_KEY};
 use std::{
@@ -16,14 +16,9 @@ use std::{
 use windows::{
     core::*,
     Win32::{
-        Foundation::*,
         System::{
             Com::CoCreateGuid,
             Registry::{RegDeleteTreeW, HKEY_CURRENT_USER},
-            Threading::{
-                CreateProcessW, OpenProcess, WaitForSingleObject, PROCESS_CREATION_FLAGS,
-                PROCESS_INFORMATION, PROCESS_SYNCHRONIZE, STARTUPINFOW,
-            },
         },
         UI::WindowsAndMessaging::*,
     },
@@ -40,18 +35,21 @@ pub enum Problem {
 
 /// Removes Hydra Neo from `programs`, its shortcut from each of `link_dirs`
 /// and its installed-apps entry `key`. The folder is renamed aside first, so
-/// while Hydra is open the app, its shortcuts and its entry stay as they are. It all happens under the
-/// install [`Lock`], so an install can't put a new app in place halfway
-/// through and lose its shortcuts and its entry.
+/// while Hydra is open the app, its shortcuts and its entry stay as they are.
+/// `running`, this uninstaller, is moved out of the folder before it is
+/// deleted ([`step_out`]). It all happens under the install [`Lock`], so an
+/// install can't put a new app in place halfway through and lose its
+/// shortcuts and its entry.
 pub fn remove(
     programs: &Path,
     link_dirs: &[PathBuf],
     key: &str,
+    running: Option<&Path>,
 ) -> std::result::Result<(), Problem> {
     let _lock = Lock::acquire(programs, LOCK_PATIENCE, &AtomicBool::new(false))
         .map_err(|e| Problem::InUse(format!("An install is still running: {e}")))?;
-    // Copies an interrupted install left go too, and first: the next
-    // installer start would put one back as the app (`platform::sweep`).
+    // Copies an interrupted install left go too, and first: the next install
+    // would put one back as the app (`platform::sweep`).
     let backup = format!("{APP_NAME}{BACKUP}");
     let mut doomed: Vec<PathBuf> = std::fs::read_dir(programs)
         .into_iter()
@@ -73,6 +71,9 @@ pub fn remove(
         let aside = programs.join(format!("{APP_NAME}.removing-{id:?}"));
         std::fs::rename(&path, &aside)
             .map_err(|e| Problem::InUse(format!("{}: {e}", path.display())))?;
+        if let Some(inner) = running.and_then(|exe| within(exe, &path)) {
+            step_out(&aside.join(inner), programs);
+        }
         if let Err(e) = std::fs::remove_dir_all(&aside) {
             leftovers.get_or_insert(format!("{}: {e}", aside.display()));
         }
@@ -100,75 +101,62 @@ fn message(text: &str, flags: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
     }
 }
 
-/// Runs `--uninstall` with the user's `strings` (the `uninstall` section).
-pub fn run(args: &[String], strings: &serde_json::Value) {
-    let has = |flag: &str| args.iter().any(|a| a == flag);
-    let text = |key: &str| strings["uninstall"][key].as_str().unwrap_or("").to_string();
-    let quiet = has("--quiet");
-    if !has("--detached") {
-        if !quiet && message(&text("confirm"), MB_YESNO | MB_ICONQUESTION) != IDYES {
+/// `path` relative to `dir`, when it is inside it. Letter case is ignored,
+/// as Windows ignores it.
+fn within(path: &Path, dir: &Path) -> Option<PathBuf> {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let depth = lower(path)
+        .strip_prefix(lower(dir))
+        .ok()?
+        .components()
+        .count();
+    let skip = path.components().count().checked_sub(depth)?;
+    Some(path.components().skip(skip).collect())
+}
+
+/// Moves the running uninstaller at `exe` out of the folder being deleted:
+/// Windows lets a running program be renamed, though not deleted. It goes to
+/// a new folder in Temp or, should Temp be on another drive, to a
+/// `.removing-` folder in `programs` that a later sweep deletes.
+fn step_out(exe: &Path, programs: &Path) {
+    let Some(name) = exe.file_name() else {
+        return;
+    };
+    let in_temp = || platform::temporary_dir("uninstall").ok();
+    let beside = || {
+        let id = unsafe { CoCreateGuid().ok()? };
+        let dir = programs.join(format!("{APP_NAME}.removing-{id:?}"));
+        std::fs::create_dir(&dir).ok().map(|()| dir)
+    };
+    let places: [&dyn Fn() -> Option<PathBuf>; 2] = [&in_temp, &beside];
+    for dir in places.iter().filter_map(|place| place()) {
+        if std::fs::rename(exe, dir.join(name)).is_ok() {
             return;
         }
-        let relaunch = || -> std::io::Result<()> {
-            let dir = platform::temporary_dir("uninstall")?;
-            let copy = dir.join("uninstall.exe");
-            std::fs::copy(std::env::current_exe()?, &copy)?;
-            let mut line = wide(&format!(
-                "\"{}\" --uninstall --detached --wait {}{}",
-                copy.display(),
-                std::process::id(),
-                if quiet { " --quiet" } else { "" }
-            ));
-            let (app, folder) = (wide(&copy.to_string_lossy()), wide(&dir.to_string_lossy()));
-            let startup = STARTUPINFOW {
-                cb: std::mem::size_of::<STARTUPINFOW>() as u32,
-                ..Default::default()
-            };
-            let mut process = PROCESS_INFORMATION::default();
-            unsafe {
-                // Started from Temp, so it holds no handle on the folder it removes.
-                CreateProcessW(
-                    PCWSTR(app.as_ptr()),
-                    PWSTR(line.as_mut_ptr()),
-                    None,
-                    None,
-                    false,
-                    PROCESS_CREATION_FLAGS(0),
-                    None,
-                    PCWSTR(folder.as_ptr()),
-                    &startup,
-                    &mut process,
-                )?;
-                let _ = CloseHandle(process.hThread);
-                let _ = CloseHandle(process.hProcess);
-            }
-            Ok(())
-        };
-        if let Err(e) = relaunch() {
-            if !quiet {
-                message(&format!("{}\n\n{e}", text("failed")), MB_OK | MB_ICONERROR);
-            }
-        }
+        let _ = std::fs::remove_dir(&dir);
+    }
+}
+
+/// Runs `--uninstall` with the user's `strings` (the `uninstall` section).
+pub fn run(args: &[String], strings: &serde_json::Value) {
+    let text = |key: &str| strings["uninstall"][key].as_str().unwrap_or("").to_string();
+    let quiet = args.iter().any(|a| a == "--quiet");
+    if !quiet && message(&text("confirm"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return;
     }
-    // Copies left by earlier uninstalls; this one is running, so it stays.
+    let running = std::env::current_exe().ok();
+    // The working directory would hold the app folder open.
+    let _ = std::env::set_current_dir(std::env::temp_dir());
+    // What earlier runs left behind, such as the files earlier uninstalls
+    // moved to Temp.
     platform::sweep();
-    // Let the first copy exit, so its folder can be moved.
-    let wait = args
-        .iter()
-        .position(|a| a == "--wait")
-        .and_then(|i| args.get(i + 1))
-        .and_then(|pid| pid.parse().ok());
-    if let Some(pid) = wait {
-        unsafe {
-            if let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-                WaitForSingleObject(process, 15_000);
-                let _ = CloseHandle(process);
-            }
-        }
-    }
     let result = match platform::programs_dir() {
-        Ok(programs) => remove(&programs, &platform::shortcut_dirs(), UNINSTALL_KEY),
+        Ok(programs) => remove(
+            &programs,
+            &platform::shortcut_dirs(),
+            UNINSTALL_KEY,
+            running.as_deref(),
+        ),
         Err(e) => Err(Problem::Leftovers(e)),
     };
     if !quiet {
@@ -218,12 +206,13 @@ mod tests {
         std::fs::create_dir_all(&app_dir).unwrap();
         std::fs::create_dir_all(&links).unwrap();
         std::fs::write(app_dir.join(APP_EXE), b"MZ").unwrap();
-        std::fs::write(root.join("uninstaller.exe"), b"MZ uninstaller").unwrap();
+        let id = unsafe { CoCreateGuid().unwrap() };
+        let uninstaller = format!("MZ uninstaller {id:?}");
+        std::fs::write(root.join("uninstaller.exe"), &uninstaller).unwrap();
         std::fs::write(links.join(format!("{APP_NAME}.lnk")), b"link").unwrap();
         let backup = programs.join(format!("{APP_NAME}{BACKUP}{{A}}"));
         std::fs::create_dir_all(&backup).unwrap();
         std::fs::write(backup.join(APP_EXE), b"MZ").unwrap();
-        let id = unsafe { CoCreateGuid().unwrap() };
         let key = format!(r"Software\HydraInstallerTest-{id:?}");
         register(&app_dir.join(APP_EXE), &root.join("uninstaller.exe"), &key).unwrap();
         assert_eq!(read(&key, "DisplayName").as_deref(), Some(APP_NAME));
@@ -233,7 +222,8 @@ mod tests {
             uninstall.ends_with(&format!("{UNINSTALLER}\" --uninstall")),
             "{uninstall}"
         );
-        assert!(app_dir.join(UNINSTALLER).is_file());
+        let running = app_dir.join(UNINSTALLER);
+        assert!(running.is_file());
         // While Hydra holds a file open, nothing is removed.
         {
             use std::os::windows::fs::OpenOptionsExt;
@@ -242,9 +232,16 @@ mod tests {
                 .share_mode(1)
                 .open(app_dir.join(APP_EXE))
                 .unwrap();
-            let problem = remove(&programs, std::slice::from_ref(&links), &key).unwrap_err();
+            let problem = remove(
+                &programs,
+                std::slice::from_ref(&links),
+                &key,
+                Some(&running),
+            )
+            .unwrap_err();
             assert!(matches!(problem, Problem::InUse(_)));
             assert!(app_dir.join(APP_EXE).exists());
+            assert!(running.is_file());
             assert!(links.join(format!("{APP_NAME}.lnk")).exists());
             assert!(read(&key, "DisplayName").is_some());
         }
@@ -258,14 +255,41 @@ mod tests {
                 .share_mode(1)
                 .open(backup.join(APP_EXE))
                 .unwrap();
-            let problem = remove(&programs, std::slice::from_ref(&links), &key).unwrap_err();
+            let problem = remove(
+                &programs,
+                std::slice::from_ref(&links),
+                &key,
+                Some(&running),
+            )
+            .unwrap_err();
             assert!(matches!(problem, Problem::InUse(_)));
             assert!(app_dir.join(APP_EXE).exists());
+            assert!(running.is_file());
             assert!(read(&key, "DisplayName").is_some());
         }
-        remove(&programs, std::slice::from_ref(&links), &key).unwrap();
+        remove(
+            &programs,
+            std::slice::from_ref(&links),
+            &key,
+            Some(&running),
+        )
+        .unwrap();
         assert!(!app_dir.exists());
         assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 0);
+        // The uninstaller moved itself to a folder in Temp, for a sweep.
+        let moved: Vec<PathBuf> = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                name.starts_with("HydraInstaller-uninstall-")
+                    && std::fs::read_to_string(e.path().join(UNINSTALLER))
+                        .is_ok_and(|text| text == uninstaller)
+            })
+            .map(|e| e.path())
+            .collect();
+        assert_eq!(moved.len(), 1);
+        std::fs::remove_dir_all(&moved[0]).unwrap();
         assert!(!links.join(format!("{APP_NAME}.lnk")).exists());
         assert!(read(&key, "DisplayName").is_none());
         std::fs::remove_dir_all(root).unwrap();

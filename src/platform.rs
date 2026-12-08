@@ -614,6 +614,9 @@ pub fn install(tx: Sender<Event>, cleanup: bool, cancel: Arc<AtomicBool>, cache:
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         }
+        // What earlier runs left behind. Not before Install is clicked:
+        // starting the installer changes nothing on disk.
+        sweep();
         let result = (|| -> std::result::Result<PathBuf, Failure> {
             let check_cancel = || {
                 if cancel.load(Ordering::Relaxed) {
@@ -900,8 +903,8 @@ pub fn shortcut(app: &Path, link: &Path) -> Result<()> {
     }
 }
 /// Folder name prefixes this installer leaves in Temp: downloads a crash or a
-/// closed window left behind, uninstaller copies (which can't delete
-/// themselves), and the old design's font folder.
+/// closed window left behind, uninstallers that moved there (which can't
+/// delete themselves), and the old design's font folder.
 const TEMP_LEFTOVERS: [&str; 3] = [
     "HydraInstaller-download-",
     "HydraInstaller-uninstall-",
@@ -938,22 +941,18 @@ fn recover(programs: &Path) {
 /// Deletes what earlier runs left behind, in Temp and in the programs folder.
 pub fn sweep() {
     let programs = programs_dir().ok();
-    let running = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf));
     sweep_in(
         &std::env::temp_dir(),
         programs.as_deref(),
-        running.as_deref(),
         Duration::from_secs(24 * 60 * 60),
     );
 }
 /// The sweep, for any folders. Folders of a run that may still be going
-/// (younger than `min_age`) are kept, as is `keep`; an uninstaller copy that is
-/// still running can't be deleted, so it stays too. The programs folder is
-/// left alone while an install or an uninstall holds its [`Lock`]; otherwise
-/// an interrupted swap is undone before its leftovers go.
-fn sweep_in(temp: &Path, programs: Option<&Path>, keep: Option<&Path>, min_age: Duration) {
+/// (younger than `min_age`) are kept; an uninstaller that is still running
+/// can't be deleted, so it stays too. The programs folder is left alone while
+/// an install or an uninstall holds its [`Lock`]; otherwise an interrupted
+/// swap is undone before its leftovers go.
+fn sweep_in(temp: &Path, programs: Option<&Path>, min_age: Duration) {
     let old = |path: &Path| {
         std::fs::metadata(path)
             .and_then(|m| m.modified())
@@ -965,10 +964,10 @@ fn sweep_in(temp: &Path, programs: Option<&Path>, keep: Option<&Path>, min_age: 
     for entry in std::fs::read_dir(temp).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = entry.path();
-        // Uninstaller copies go at once; downloads once surely abandoned.
+        // Uninstallers go at once; downloads once surely abandoned.
         let ours = TEMP_LEFTOVERS.iter().any(|p| name.starts_with(p));
         let ready = name.starts_with("HydraInstaller-uninstall-") || old(&path);
-        if ours && ready && Some(path.as_path()) != keep {
+        if ours && ready {
             doomed.push(path);
         }
     }
@@ -1165,18 +1164,18 @@ mod tests {
         // Not while an install or an uninstall is at work there.
         {
             let _held = Lock::acquire(&programs, Duration::ZERO, &never).unwrap();
-            sweep_in(&temp, Some(&programs), None, Duration::ZERO);
+            sweep_in(&temp, Some(&programs), Duration::ZERO);
             assert!(backup.exists() && emptied.exists() && staging.exists());
             assert!(!app.exists());
         }
         // The complete copy is the app again; the other leftovers go.
-        sweep_in(&temp, Some(&programs), None, Duration::ZERO);
+        sweep_in(&temp, Some(&programs), Duration::ZERO);
         assert_eq!(std::fs::read(app.join(APP_EXE)).unwrap(), b"v1");
         assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 1);
         // With the app in place, a copy is only a leftover.
         std::fs::create_dir_all(&backup).unwrap();
         std::fs::write(backup.join(APP_EXE), b"v0").unwrap();
-        sweep_in(&temp, Some(&programs), None, Duration::ZERO);
+        sweep_in(&temp, Some(&programs), Duration::ZERO);
         assert_eq!(std::fs::read(app.join(APP_EXE)).unwrap(), b"v1");
         assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 1);
         std::fs::remove_dir_all(root).unwrap();
@@ -1202,7 +1201,6 @@ mod tests {
         let (temp, programs) = (root.join("Temp"), root.join("Programs"));
         let dirs = [
             temp.join("HydraInstaller-uninstall-{A}"),
-            temp.join("HydraInstaller-uninstall-{RUNNING}"),
             temp.join("HydraInstaller-download-{B}"),
             temp.join("HydraInstaller-assets-{C}"),
             temp.join("Other-app-{D}"),
@@ -1215,20 +1213,16 @@ mod tests {
             std::fs::create_dir_all(dir).unwrap();
             std::fs::write(dir.join("file"), b"x").unwrap();
         }
-        let running = Some(dirs[1].as_path());
-        // A day's grace: only uninstaller copies go, never the running one.
-        sweep_in(&temp, Some(&programs), running, Duration::from_secs(86_400));
+        // A day's grace: only uninstallers go.
+        sweep_in(&temp, Some(&programs), Duration::from_secs(86_400));
         let exists: Vec<bool> = dirs.iter().map(|d| d.exists()).collect();
-        assert_eq!(
-            exists,
-            [false, true, true, true, true, true, true, true, true]
-        );
+        assert_eq!(exists, [false, true, true, true, true, true, true, true]);
         // Once abandoned, downloads and interrupted installs go as well.
-        sweep_in(&temp, Some(&programs), running, Duration::ZERO);
+        sweep_in(&temp, Some(&programs), Duration::ZERO);
         let exists: Vec<bool> = dirs.iter().map(|d| d.exists()).collect();
         assert_eq!(
             exists,
-            [false, true, false, false, true, true, false, false, true]
+            [false, false, false, true, true, false, false, true]
         );
         std::fs::remove_dir_all(root).unwrap();
     }
