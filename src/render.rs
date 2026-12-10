@@ -88,7 +88,7 @@ pub struct View<'a> {
     pub check_amount: f32,
     pub error_amount: f32,
 }
-const LOCALES: [PCWSTR; 4] = [w!("en-us"), w!("pt-br"), w!("ru-ru"), w!("es-es")];
+const LOCALES: [PCWSTR; 5] = [w!("en-us"), w!("pt-br"), w!("ru-ru"), w!("es-es"), w!("fr-fr")];
 pub fn tr<'a>(v: &'a serde_json::Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
@@ -573,7 +573,7 @@ impl Renderer {
         align: DWRITE_TEXT_ALIGNMENT,
         locale: PCWSTR,
     ) -> Result<IDWriteTextLayout> {
-        // Segoe UI ships with every supported Windows version, in all four languages.
+        // Segoe UI ships with every supported Windows version, in all five languages.
         let format = self.dw.CreateTextFormat(
             w!("Segoe UI"),
             None,
@@ -894,6 +894,13 @@ impl Renderer {
             None => 0.,
         };
         let checkbox = phase == Phase::Ready && v.previous;
+        let (checkbox_label, checkbox_width, checkbox_height) = if checkbox {
+            let label = tr(s, "deletePreviousInstallation");
+            let (width, height) = text.measure(label, 13., 400, w - 28.)?;
+            (label, width, height.max(20.))
+        } else {
+            ("", 0., 0.)
+        };
         let actions = !matches!(body, Body::Progress);
         let body_h = match &body {
             Body::Text(t) => text.measure(t, 14., 400, w)?.1,
@@ -907,7 +914,11 @@ impl Renderer {
             + body_h
             + if raw.is_some() { 6. + raw_h } else { 0. }
             + if actions { 22. + BUTTON_H } else { 0. }
-            + if actions && checkbox { 20. + 16. } else { 0. };
+            + if actions && checkbox {
+                checkbox_height + 16.
+            } else {
+                0.
+            };
         let slide = 6. * (1. - v.content);
         let mut y = ((HEIGHT - height) / 2.).max(64.) + slide;
         // Step marker: a bar for the current step, a dot for the other.
@@ -945,9 +956,7 @@ impl Renderer {
         }
         y += 22.;
         if checkbox {
-            let label = tr(s, "deletePreviousInstallation");
-            let tw = text.measure(label, 13., 400, w - 28.)?.0;
-            layout.checkbox = Rect::new(x, y, 28. + tw, 20.);
+            layout.checkbox = Rect::new(x, y, 28. + checkbox_width, checkbox_height);
             let c = v.check_amount;
             let box_rect = Rect::new(x, y + 1., 18., 18.);
             self.fill(box_rect, 4., color(1., 1., 1., alpha * mix(0.06, 1., c)));
@@ -964,8 +973,17 @@ impl Renderer {
                     );
                 }
             }
-            text.draw(label, x + 28., y, w - 28., 13., 400, white(0.85), LEFT)?;
-            y += 20. + 16.;
+            text.draw(
+                checkbox_label,
+                x + 28.,
+                y,
+                w - 28.,
+                13.,
+                400,
+                white(0.85),
+                LEFT,
+            )?;
+            y += checkbox_height + 16.;
         }
         // One primary action per state; cleanup failures add Install anyway.
         let launching = phase == Phase::Opening || phase == Phase::Finished;

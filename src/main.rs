@@ -380,6 +380,7 @@ fn strings() -> std::result::Result<Vec<serde_json::Value>, String> {
         include_str!("../assets/locales/pt.json"),
         include_str!("../assets/locales/ru.json"),
         include_str!("../assets/locales/es.json"),
+        include_str!("../assets/locales/fr.json"),
     ]
     .iter()
     .map(|s| serde_json::from_str(s).map_err(platform::err))
@@ -398,7 +399,7 @@ fn language(args: &[String]) -> usize {
         .and_then(|i| args.get(i + 1))
         .cloned()
         .unwrap_or_else(|| String::from_utf16_lossy(&locale));
-    ["en", "pt", "ru", "es"]
+    ["en", "pt", "ru", "es", "fr"]
         .iter()
         .position(|s| locale.to_lowercase().starts_with(s))
         .unwrap_or(0)
