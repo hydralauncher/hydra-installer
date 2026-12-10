@@ -36,7 +36,7 @@ Requires Windows 10 or 11 (64-bit).
 - **No administrator needed**: installs for your Windows account only, with desktop and Start menu shortcuts and an entry in Installed apps
 - **Tiny and self-contained**: a single file under 1 MB, with nothing else to install
 - **Clean reinstall**: optionally move data from a previous Hydra installation to the Recycle Bin before installing, so you can still restore it
-- **Speaks your language**: English, Portuguese, Russian, Spanish and French, picked from your Windows settings
+- **Speaks your language**: every language Hydra supports, picked from your Windows settings
 - **Helpful errors**: if something goes wrong (no internet, low disk space, Hydra still open), it tells you what happened and how to fix it
 - **Runs anywhere**: works on any PC, even without a dedicated graphics card
 
@@ -52,13 +52,15 @@ gh attestation verify hydra-installer.exe --repo hydralauncher/hydra-installer
 
 ## Translations
 
-Want to see the installer in your language? Translations are simple JSON files in [`assets/locales`](assets/locales). See [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-language) for how to add one.
+Want to see the installer in your language, or improve a translation? The installer's text lives in [hydra-locales](https://github.com/hydralauncher/hydra-locales), in the `installer/` folder, shared with the rest of Hydra. See [CONTRIBUTING.md](CONTRIBUTING.md#translations) for how it gets here.
 
 ## Build from source and contributing
 
-You need [Rust](https://rustup.rs) and the Visual Studio C++ Build Tools on Windows:
+You need [Rust](https://rustup.rs) and the Visual Studio C++ Build Tools on Windows. The translations are a submodule:
 
 ```powershell
+git clone --recursive https://github.com/hydralauncher/hydra-installer.git
+cd hydra-installer
 cargo build --release
 ```
 

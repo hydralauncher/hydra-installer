@@ -8,7 +8,10 @@
 //! process. The moved file stays in Temp until the next installer or
 //! uninstaller run sweeps it (`platform::sweep`), or Windows cleans Temp.
 //! `--quiet` skips every dialog (the entry's `QuietUninstallString`).
-use crate::platform::{self, wide, Lock, APP_NAME, BACKUP, LOCK_PATIENCE, UNINSTALL_KEY};
+use crate::{
+    language::{tr, Locale},
+    platform::{self, wide, Lock, APP_NAME, BACKUP, LOCK_PATIENCE, UNINSTALL_KEY},
+};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::AtomicBool,
@@ -137,9 +140,17 @@ fn step_out(exe: &Path, programs: &Path) {
     }
 }
 
-/// Runs `--uninstall` with the user's `strings` (the `uninstall` section).
-pub fn run(args: &[String], strings: &serde_json::Value) {
-    let text = |key: &str| strings["uninstall"][key].as_str().unwrap_or("").to_string();
+/// Runs `--uninstall` in the user's language (the `uninstall` strings).
+pub fn run(args: &[String], locale: &Locale) {
+    let text = |key: &str| tr(&locale.strings, &format!("uninstall.{key}")).to_string();
+    let message = |text: &str, flags| {
+        let direction = if locale.rtl {
+            MB_RTLREADING | MB_RIGHT
+        } else {
+            MESSAGEBOX_STYLE(0)
+        };
+        message(text, flags | direction)
+    };
     let quiet = args.iter().any(|a| a == "--quiet");
     if !quiet && message(&text("confirm"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return;
@@ -162,7 +173,7 @@ pub fn run(args: &[String], strings: &serde_json::Value) {
     if !quiet {
         match result {
             Ok(()) => message(&text("done"), MB_OK | MB_ICONINFORMATION),
-            Err(Problem::InUse(_)) => message(&text("inUse"), MB_OK | MB_ICONWARNING),
+            Err(Problem::InUse(_)) => message(&text("in_use"), MB_OK | MB_ICONWARNING),
             Err(Problem::Leftovers(e)) => {
                 message(&format!("{}\n\n{e}", text("failed")), MB_OK | MB_ICONERROR)
             }

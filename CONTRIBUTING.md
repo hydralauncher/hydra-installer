@@ -14,6 +14,9 @@ GNU builds also work with a compatible MinGW toolchain.
 
 ## Building
 
+The translations are a submodule, so clone with `--recursive`, or run
+`git submodule update --init` in an existing clone.
+
 ```powershell
 cargo build --release --target x86_64-pc-windows-msvc --locked
 ```
@@ -58,15 +61,15 @@ key.
 | Flag | Effect |
 | --- | --- |
 | `--software` | Force the WARP software renderer |
-| `--lang <code>` | Override the Windows language (`en`, `pt`, `ru`, `es`) |
+| `--lang <code>` | Override the Windows language with a hydra-locales code, such as `fr` or `pt-BR` |
 | `--preview <state>` | Render one state at a fixed animation time, with no networking |
 | `--time <seconds>` | Animation time for `--preview` |
 | `--capture <file.bmp>` | Save the previewed frame and exit |
 | `--uninstall [--quiet]` | Remove Hydra Neo (what Installed apps runs); `--quiet` shows no dialogs |
 
 `--preview` states: `download`, `install` (unpacking), `done` (All done), `checkbox`,
-`checked`, `error` (Hydra still running) or `error-<kind>` with a locale
-key, such as `error-offline`. The `--time` value also picks the "While you wait"
+`checked`, `error` (Hydra still running) or `error-<kind>` with the kind's
+key from `model::Kind::key`, such as `error-offline` or `error-disk_full`. The `--time` value also picks the "While you wait"
 feature shown in `download` and `install` (five seconds each).
 
 The README screenshot comes from:
@@ -85,17 +88,35 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
 | `src/platform.rs` | Networking, downloads, installing, shortcuts, cleanup and launching |
 | `src/unzip.rs` | Unpacking the release zip |
 | `src/uninstall.rs` | `--uninstall`: removing Hydra Neo |
-| `assets/` | Logo, icon and translations, all embedded in the executable |
+| `src/language.rs` | Picking the translation and its writing direction |
+| `build.rs` | Windows resources, and the table of embedded translations |
+| `assets/` | Logo and icon, embedded in the executable |
+| `assets/locales/` | The [hydra-locales](https://github.com/hydralauncher/hydra-locales) submodule; the installer's strings are in `installer/` |
 
-## Adding a language
+## Translations
 
-1. Copy `assets/locales/en.json` to `assets/locales/<code>.json` and translate the values.
-   Keep placeholders such as `{progress}` unchanged.
-2. Add the file to the `include_str!` list and the language code to the language list in
-   `src/main.rs`.
-3. Add the language's locale name to `LOCALES` in `src/render.rs`, in the same order.
+The strings live in [hydra-locales](https://github.com/hydralauncher/hydra-locales),
+in its `installer/` folder, shared with Hydra's other apps and checked by that
+repository's CI. `assets/locales` is that repository as a submodule.
+
+`build.rs` embeds every file in `assets/locales/installer`, English first, so the
+installer has exactly the languages that folder has. Nothing here lists them. The
+build fails if a file is not valid JSON or lacks a key that `en.json` has.
+
+To change or add a string, or add a language:
+
+1. Make the change in hydra-locales (see its README) and merge it there.
+2. Move the submodule to that commit: `git -C assets/locales pull origin main`, then
+   commit `assets/locales`.
+3. A new key also needs code that reads it, through `language::tr`.
 4. Check the result with `--preview checkbox --lang <code>` and a few `--preview error-<kind>`
    states, since longer translations can wrap.
+
+The Windows user language picks the translation: the same code (`pt-BR`), else the
+first with the same language (`pt-AO` gets `pt-BR`), else English. DirectWrite picks
+fonts for scripts Segoe UI lacks (Chinese, Japanese, Korean) by the language's
+Windows locale. Right-to-left languages, as Windows reports them (Arabic, Persian),
+mirror the text column and the uninstall dialogs.
 
 ## How it behaves
 
@@ -164,8 +185,8 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
 - The installer starts only one program: Hydra Neo (ShellExecuteEx, from All done).
   It never starts a copy of itself, `cmd` or any other console program, so no console
   window can appear.
-- The language follows the Windows user language, with English fallback. There is no
-  language menu.
+- The language follows the Windows user language, with English fallback (see
+  [Translations](#translations)). There is no language menu.
 - Open Hydra starts Hydra Neo and keeps the installer open until Hydra's window has
   taken the foreground (or the user switched away, or 15 seconds passed). Closing
   sooner would let the window behind the installer come forward, and Hydra would
@@ -187,7 +208,8 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
   cleanup failed, offline, unreachable, server error, bad release data, failed
   verification, interrupted, disk full, file error, install failed, launch failed, or
   unknown. The logo turns red and the column
-  shows the title and plain-language explanation from `errors.<kind>` in the locales,
+  shows the title and plain-language explanation from `errors.<kind>_title` and
+  `errors.<kind>_body` in the translations,
   then the raw message.
   The Install button becomes Try again, and cleanup failures add Install anyway, which
   unticks the cleanup option and starts.

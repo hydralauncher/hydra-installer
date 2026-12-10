@@ -191,21 +191,22 @@ impl Kind {
         Kind::Unknown,
         Kind::Cancelled,
     ];
-    /// Locale key under `errors`, also the `--preview error-<key>` name.
+    /// Its strings are `errors.<key>_title` and `errors.<key>_body`; also the
+    /// `--preview error-<key>` name.
     pub fn key(self) -> &'static str {
         match self {
-            Kind::HydraRunning => "hydraRunning",
-            Kind::CleanupFailed => "cleanupFailed",
+            Kind::HydraRunning => "hydra_running",
+            Kind::CleanupFailed => "cleanup_failed",
             Kind::Offline => "offline",
             Kind::Unreachable => "unreachable",
-            Kind::ServerError => "serverError",
-            Kind::BadRelease => "badRelease",
-            Kind::VerifyFailed => "verifyFailed",
+            Kind::ServerError => "server_error",
+            Kind::BadRelease => "bad_release",
+            Kind::VerifyFailed => "verify_failed",
             Kind::Interrupted => "interrupted",
-            Kind::DiskFull => "diskFull",
-            Kind::FileError => "fileError",
-            Kind::InstallFailed => "installFailed",
-            Kind::LaunchFailed => "launchFailed",
+            Kind::DiskFull => "disk_full",
+            Kind::FileError => "file_error",
+            Kind::InstallFailed => "install_failed",
+            Kind::LaunchFailed => "launch_failed",
             Kind::Unknown | Kind::Cancelled => "unknown",
         }
     }

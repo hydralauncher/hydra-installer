@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod language;
 mod model;
 mod platform;
 mod render;
@@ -21,7 +22,6 @@ use windows::{
     core::*,
     Win32::{
         Foundation::*,
-        Globalization::GetUserDefaultLocaleName,
         Graphics::{Dwm::*, Gdi::*},
         System::{Com::*, LibraryLoader::*, Threading::WaitForSingleObject},
         UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
@@ -31,8 +31,7 @@ use windows::{
 struct App {
     renderer: Option<Renderer>,
     model: Model,
-    strings: Vec<serde_json::Value>,
-    language: usize,
+    locale: language::Locale,
     previous: bool,
     checked: bool,
     start: Instant,
@@ -66,8 +65,8 @@ struct App {
 }
 impl App {
     fn new() -> std::result::Result<Self, String> {
-        let strings = strings()?;
         let args: Vec<_> = std::env::args().collect();
+        let locale = language::Locale::new(language::user(&args))?;
         let arg = |key: &str| {
             args.iter()
                 .position(|a| a == key)
@@ -78,12 +77,11 @@ impl App {
         // `--preview error` shows the Hydra-running error; `--preview error-<key>` any other.
         let preview_error = preview.as_deref().and_then(|p| {
             let key = p.strip_prefix("error")?;
-            let key = key.strip_prefix('-').unwrap_or("hydraRunning");
+            let key = key.strip_prefix('-').unwrap_or("hydra_running");
             Kind::ALL
                 .into_iter()
                 .find(|k| k.key() == key && *k != Kind::Cancelled)
         });
-        let language = language(&args);
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let mut model = Model::default();
@@ -138,8 +136,7 @@ impl App {
             content_key: content_key(&model),
             content_since: 0.,
             model,
-            strings,
-            language,
+            locale,
             previous,
             checked: preview.as_deref() == Some("checked") || cleanup_preview,
             start: now,
@@ -311,8 +308,9 @@ impl App {
         let fixed = self.fixed_time;
         self.layout = renderer.draw(View {
             model: &self.model,
-            strings: &self.strings[self.language],
-            language: self.language,
+            strings: &self.locale.strings,
+            locale: self.locale.name(),
+            rtl: self.locale.rtl,
             previous: self.previous,
             elapsed,
             portal: fixed.unwrap_or(self.portal),
@@ -372,37 +370,6 @@ impl Ramp {
             duration: if to > from { 1.8 } else { 0.7 },
         };
     }
-}
-/// Every translation, in `render::LOCALES` order.
-fn strings() -> std::result::Result<Vec<serde_json::Value>, String> {
-    [
-        include_str!("../assets/locales/en.json"),
-        include_str!("../assets/locales/pt.json"),
-        include_str!("../assets/locales/ru.json"),
-        include_str!("../assets/locales/es.json"),
-        include_str!("../assets/locales/fr.json"),
-    ]
-    .iter()
-    .map(|s| serde_json::from_str(s).map_err(platform::err))
-    .collect()
-}
-/// The Windows user language, or `--lang <code>`, as an index into `strings()`;
-/// English when there is no translation.
-fn language(args: &[String]) -> usize {
-    let mut locale = [0u16; 85];
-    unsafe {
-        GetUserDefaultLocaleName(&mut locale);
-    }
-    let locale = args
-        .iter()
-        .position(|a| a == "--lang")
-        .and_then(|i| args.get(i + 1))
-        .cloned()
-        .unwrap_or_else(|| String::from_utf16_lossy(&locale));
-    ["en", "pt", "ru", "es", "fr"]
-        .iter()
-        .position(|s| locale.to_lowercase().starts_with(s))
-        .unwrap_or(0)
 }
 /// Timer that keeps frames coming while the window is being dragged.
 const MOVE_TIMER: usize = 2;
@@ -674,8 +641,8 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // Windows' installed apps list runs the copy in Hydra Neo's folder this way.
     if args.iter().any(|a| a == "--uninstall") {
-        if let Ok(strings) = strings() {
-            uninstall::run(&args, &strings[language(&args)]);
+        if let Ok(locale) = language::Locale::new(language::user(&args)) {
+            uninstall::run(&args, &locale);
         }
         return;
     }

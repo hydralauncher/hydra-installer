@@ -1,4 +1,7 @@
-use crate::model::{self, Kind, Phase};
+use crate::{
+    language::{tr, tr_error},
+    model::{self, Phase},
+};
 use std::{f32::consts::TAU, path::Path};
 use windows::{
     core::*,
@@ -60,6 +63,14 @@ impl Rect {
     fn inflate(self, n: f32) -> Self {
         Self::new(self.x - n, self.y - n, self.w + 2. * n, self.h + 2. * n)
     }
+    /// Flipped across the span `w` wide from `x`, when `rtl`.
+    fn mirrored(self, rtl: bool, x: f32, w: f32) -> Self {
+        if rtl {
+            Self::new(2. * x + w - self.x - self.w, self.y, self.w, self.h)
+        } else {
+            self
+        }
+    }
 }
 #[derive(Default)]
 pub struct Layout {
@@ -72,7 +83,10 @@ pub struct Layout {
 pub struct View<'a> {
     pub model: &'a model::Model,
     pub strings: &'a serde_json::Value,
-    pub language: usize,
+    /// The Windows locale name of the language.
+    pub locale: PCWSTR,
+    /// Lay the text column out right to left.
+    pub rtl: bool,
     pub previous: bool,
     /// Seconds since the window opened, for the intro.
     pub elapsed: f32,
@@ -88,22 +102,11 @@ pub struct View<'a> {
     pub check_amount: f32,
     pub error_amount: f32,
 }
-const LOCALES: [PCWSTR; 5] = [
-    w!("en-us"),
-    w!("pt-br"),
-    w!("ru-ru"),
-    w!("es-es"),
-    w!("fr-fr"),
-];
-pub fn tr<'a>(v: &'a serde_json::Value, key: &str) -> &'a str {
-    v[key].as_str().unwrap_or("")
-}
-/// Error copy lives under `errors.<kind>`; unknown kinds fall back to `unknown`.
-fn tr_error<'a>(v: &'a serde_json::Value, kind: Kind, field: &str) -> &'a str {
-    v["errors"][kind.key()][field]
-        .as_str()
-        .or_else(|| v["errors"]["unknown"][field].as_str())
-        .unwrap_or("")
+/// Whether text starts, by its first letter, in a right-to-left script.
+fn starts_rtl(text: &str) -> bool {
+    text.chars()
+        .find(|c| c.is_alphabetic())
+        .is_some_and(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
 /// One light streak in the portal, flying from the logo toward the viewer.
@@ -570,42 +573,15 @@ impl Renderer {
     fn line_height(size: f32) -> f32 {
         (size * if size >= 20. { 1.2 } else { 1.5 }).round()
     }
-    unsafe fn text_layout(
-        &self,
-        text: &str,
-        size: f32,
-        weight: i32,
-        width: f32,
-        align: DWRITE_TEXT_ALIGNMENT,
-        locale: PCWSTR,
-    ) -> Result<IDWriteTextLayout> {
-        // Segoe UI ships with every supported Windows version, in all five languages.
-        let format = self.dw.CreateTextFormat(
-            w!("Segoe UI"),
-            None,
-            DWRITE_FONT_WEIGHT(weight),
-            DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL,
-            size,
-            locale,
-        )?;
-        format.SetTextAlignment(align)?;
-        let line = Self::line_height(size);
-        // Centre Segoe UI's ascent and descent within each line.
-        format.SetLineSpacing(
-            DWRITE_LINE_SPACING_METHOD_UNIFORM,
-            line,
-            line / 2. + 0.414 * size,
-        )?;
-        let text: Vec<u16> = text.encode_utf16().collect();
-        self.dw.CreateTextLayout(&text, &format, width, 1000.)
-    }
 }
 
-/// Text drawing for one frame, in the frame's language.
+/// Text drawing for one frame, in the frame's language. In right-to-left
+/// text, `START` is the right edge.
+#[derive(Clone, Copy)]
 struct Text<'a> {
     r: &'a Renderer,
     locale: PCWSTR,
+    rtl: bool,
 }
 impl Text<'_> {
     unsafe fn layout(
@@ -616,8 +592,31 @@ impl Text<'_> {
         width: f32,
         align: DWRITE_TEXT_ALIGNMENT,
     ) -> Result<IDWriteTextLayout> {
-        self.r
-            .text_layout(text, size, weight, width, align, self.locale)
+        // Segoe UI ships with every supported Windows version. For scripts it
+        // lacks, such as Chinese, DirectWrite falls back to a system font
+        // chosen by `locale`.
+        let format = self.r.dw.CreateTextFormat(
+            w!("Segoe UI"),
+            None,
+            DWRITE_FONT_WEIGHT(weight),
+            DWRITE_FONT_STYLE_NORMAL,
+            DWRITE_FONT_STRETCH_NORMAL,
+            size,
+            self.locale,
+        )?;
+        if self.rtl {
+            format.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT)?;
+        }
+        format.SetTextAlignment(align)?;
+        let line = Renderer::line_height(size);
+        // Centre Segoe UI's ascent and descent within each line.
+        format.SetLineSpacing(
+            DWRITE_LINE_SPACING_METHOD_UNIFORM,
+            line,
+            line / 2. + 0.414 * size,
+        )?;
+        let text: Vec<u16> = text.encode_utf16().collect();
+        self.r.dw.CreateTextLayout(&text, &format, width, 1000.)
     }
     /// Width of the text on one line, and its height when wrapped to `width`.
     unsafe fn measure(&self, text: &str, size: f32, weight: i32, width: f32) -> Result<(f32, f32)> {
@@ -653,8 +652,8 @@ impl Text<'_> {
     }
 }
 
-const LEFT: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING;
-const RIGHT: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_TRAILING;
+const START: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING;
+const END: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_TRAILING;
 const MIDDLE: DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_CENTER;
 
 /// What the text column shows; each state is one stack of rows.
@@ -771,7 +770,8 @@ impl Renderer {
         self.logo(&v)?;
         let text = Text {
             r: self,
-            locale: LOCALES[v.language],
+            locale: v.locale,
+            rtl: v.rtl,
         };
         let mut layout = Layout::default();
         self.column(&v, &text, &mut layout)?;
@@ -854,12 +854,14 @@ impl Renderer {
         dc.SetTransform(&Matrix3x2::identity());
         Ok(())
     }
-    /// The right-hand column: step marker, title, body and actions.
+    /// The right-hand column: step marker, title, body and actions. Right-to-left
+    /// languages mirror it.
     unsafe fn column(&self, v: &View<'_>, text: &Text<'_>, layout: &mut Layout) -> Result<()> {
         let ui = model::ease((v.elapsed - 0.35) / 0.7);
         let alpha = ui * v.content;
         let x = COLUMN_X + 14. * (1. - ui);
         let w = COLUMN_W;
+        let place = |r: Rect| r.mirrored(v.rtl, x, w);
         let white = |a: f32| color(1., 1., 1., a * alpha);
         let s = v.strings;
         let phase = v.model.phase;
@@ -868,24 +870,24 @@ impl Renderer {
         let busy = matches!(phase, Phase::Downloading | Phase::Installing);
         let title = match (error, phase) {
             (Some(f), _) => tr_error(s, f.kind, "title"),
-            (None, Phase::Downloading) => s["title"]["downloading"].as_str().unwrap_or(""),
-            (None, Phase::Installing) => s["title"]["installing"].as_str().unwrap_or(""),
-            (None, _) if installed => s["title"]["done"].as_str().unwrap_or(""),
-            _ => s["title"]["default"].as_str().unwrap_or("Hydra"),
+            (None, Phase::Downloading) => tr(s, "install.downloading_title"),
+            (None, Phase::Installing) => tr(s, "install.installing_title"),
+            (None, _) if installed => tr(s, "install.done_title"),
+            _ => "Hydra",
         };
         let body = match error {
             Some(f) => {
                 let progress = match v.model.total {
-                    Some(t) => tr(&s["errors"], "progressOf")
-                        .replace("{downloaded}", &model::bytes(v.model.downloaded))
-                        .replace("{total}", &model::bytes(t)),
+                    Some(t) => tr(s, "install.progress")
+                        .replace("{{downloaded}}", &model::bytes(v.model.downloaded))
+                        .replace("{{total}}", &model::bytes(t)),
                     None => model::bytes(v.model.downloaded),
                 };
-                Body::Text(tr_error(s, f.kind, "body").replace("{progress}", &progress))
+                Body::Text(tr_error(s, f.kind, "body").replace("{{progress}}", &progress))
             }
             None if busy => Body::Progress,
-            None if installed => Body::Text(tr(s, "doneMessage").into()),
-            None => Body::Text(tr(s, "description").into()),
+            None if installed => Body::Text(tr(s, "install.done_message").into()),
+            None => Body::Text(tr(s, "install.description").into()),
         };
         // Long error titles step down a size rather than run to three lines.
         let mut title_size = 32.;
@@ -895,13 +897,20 @@ impl Renderer {
             title_h = text.measure(title, title_size, 700, w)?.1;
         }
         let raw = error.map(|f| f.raw.as_str());
+        // Windows' own message may run the other way than the translation; it
+        // still lines up with the column's start edge.
+        let raw_text = Text {
+            rtl: raw.is_some_and(starts_rtl),
+            ..*text
+        };
+        let raw_align = if raw_text.rtl == text.rtl { START } else { END };
         let raw_h = match raw {
-            Some(raw) => text.measure(raw, 11.5, 400, w)?.1,
+            Some(raw) => raw_text.measure(raw, 11.5, 400, w)?.1,
             None => 0.,
         };
         let checkbox = phase == Phase::Ready && v.previous;
         let (checkbox_label, checkbox_width, checkbox_height) = if checkbox {
-            let label = tr(s, "deletePreviousInstallation");
+            let label = tr(s, "install.delete_previous_installation");
             let (width, height) = text.measure(label, 13., 400, w - 28.)?;
             (label, width, height.max(20.))
         } else {
@@ -931,21 +940,21 @@ impl Renderer {
         let first = 3. + 13. * (1. - v.active_step);
         let second = 19. - first;
         self.fill(
-            Rect::new(x, y, first, 3.),
+            place(Rect::new(x, y, first, 3.)),
             1.5,
             color(1., 1., 1., ui * (1. - 0.6 * v.active_step)),
         );
         self.fill(
-            Rect::new(x + first + 4., y, second, 3.),
+            place(Rect::new(x + first + 4., y, second, 3.)),
             1.5,
             color(1., 1., 1., ui * (0.4 + 0.6 * v.active_step)),
         );
         y += 3. + 18.;
-        text.draw(title, x, y, w, title_size, 700, white(1.), LEFT)?;
+        text.draw(title, x, y, w, title_size, 700, white(1.), START)?;
         y += title_h + if actions { 12. } else { 20. };
         match &body {
             Body::Text(t) => {
-                text.draw(t, x, y, w, 14., 400, white(0.78), LEFT)?;
+                text.draw(t, x, y, w, 14., 400, white(0.78), START)?;
                 y += body_h;
             }
             Body::Progress => {
@@ -954,7 +963,7 @@ impl Renderer {
         }
         if let Some(raw) = raw {
             y += 6.;
-            text.draw(raw, x, y, w, 11.5, 400, white(0.45), LEFT)?;
+            raw_text.draw(raw, x, y, w, 11.5, 400, white(0.45), raw_align)?;
             y += raw_h;
         }
         if !actions {
@@ -962,17 +971,17 @@ impl Renderer {
         }
         y += 22.;
         if checkbox {
-            layout.checkbox = Rect::new(x, y, 28. + checkbox_width, checkbox_height);
+            layout.checkbox = place(Rect::new(x, y, 28. + checkbox_width, checkbox_height));
             let c = v.check_amount;
-            let box_rect = Rect::new(x, y + 1., 18., 18.);
+            let box_rect = place(Rect::new(x, y + 1., 18., 18.));
             self.fill(box_rect, 4., color(1., 1., 1., alpha * mix(0.06, 1., c)));
             self.outline(box_rect, 4., white(0.3 * (1. - c)), 1.);
             if c > 0.01 {
                 self.brush.SetColor(&color(0.02, 0.02, 0.02, alpha * c));
                 for (a, b) in [((4.5, 9.5), (7.5, 12.5)), ((7.5, 12.5), (13.5, 6.))] {
                     self.dc.DrawLine(
-                        point(x + a.0, y + 1. + a.1),
-                        point(x + b.0, y + 1. + b.1),
+                        point(box_rect.x + a.0, box_rect.y + a.1),
+                        point(box_rect.x + b.0, box_rect.y + b.1),
                         &self.brush,
                         1.8,
                         &self.stroke,
@@ -981,28 +990,28 @@ impl Renderer {
             }
             text.draw(
                 checkbox_label,
-                x + 28.,
+                if v.rtl { x } else { x + 28. },
                 y,
                 w - 28.,
                 13.,
                 400,
                 white(0.85),
-                LEFT,
+                START,
             )?;
             y += checkbox_height + 16.;
         }
         // One primary action per state; cleanup failures add Install anyway.
         let launching = phase == Phase::Opening || phase == Phase::Finished;
         let primary = if error.is_some() {
-            tr(s, "tryAgain")
+            tr(s, "install.try_again")
         } else if installed {
-            tr(s, "openHydra")
+            tr(s, "install.open_hydra")
         } else {
-            tr(s, "startDownload")
+            tr(s, "install.install_hydra")
         };
         let secondary = error.is_some_and(|f| f.kind.cleanup()) && phase == Phase::Ready;
         let pw = if secondary { (w - 10.) / 2. } else { w };
-        layout.install = Rect::new(x, y, pw, BUTTON_H);
+        layout.install = place(Rect::new(x, y, pw, BUTTON_H));
         let enabled = if launching { 0.5 } else { 1. };
         let shade = mix(0.92, 1., v.hover_amount[0] * enabled);
         self.fill(
@@ -1012,7 +1021,7 @@ impl Renderer {
         );
         text.draw(
             primary,
-            x,
+            layout.install.x,
             y + (BUTTON_H - Self::line_height(13.)) / 2.,
             pw,
             13.,
@@ -1024,13 +1033,12 @@ impl Renderer {
             layout.install = Rect::default();
         }
         if secondary {
-            let sx = x + pw + 10.;
-            layout.secondary = Rect::new(sx, y, pw, BUTTON_H);
+            layout.secondary = place(Rect::new(x + pw + 10., y, pw, BUTTON_H));
             self.fill(layout.secondary, 5., white(0.08 * v.hover_amount[3]));
             self.outline(layout.secondary, 5., white(0.28), 1.);
             text.draw(
-                tr(s, "installAnyway"),
-                sx,
+                tr(s, "install.install_anyway"),
+                layout.secondary.x,
                 y + (BUTTON_H - Self::line_height(13.)) / 2.,
                 pw,
                 13.,
@@ -1062,12 +1070,12 @@ impl Renderer {
             (m.downloaded, m.total)
         };
         let bytes = match total {
-            Some(t) => tr(&s["errors"], "progressOf")
-                .replace("{downloaded}", &model::bytes(done))
-                .replace("{total}", &model::bytes(t)),
+            Some(t) => tr(s, "install.progress")
+                .replace("{{downloaded}}", &model::bytes(done))
+                .replace("{{total}}", &model::bytes(t)),
             None => model::bytes(done),
         };
-        text.draw(&bytes, x, y + 7., w, 12., 400, white(0.65), LEFT)?;
+        text.draw(&bytes, x, y + 7., w, 12., 400, white(0.65), START)?;
         if total.is_some() {
             text.draw(
                 &format!("{:.0}%", m.percentage()),
@@ -1077,12 +1085,16 @@ impl Renderer {
                 20.,
                 700,
                 white(1.),
-                RIGHT,
+                END,
             )?;
         }
         y += 26. + 8.;
         self.fill(Rect::new(x, y, w, 3.), 1.5, white(0.14));
-        self.fill(Rect::new(x, y, w * v.progress / 100., 3.), 1.5, white(1.));
+        self.fill(
+            Rect::new(x, y, w * v.progress / 100., 3.).mirrored(v.rtl, x, w),
+            1.5,
+            white(1.),
+        );
         Ok(y + 3.)
     }
     /// The window buttons.
