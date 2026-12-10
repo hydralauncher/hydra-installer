@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Necesitamos descargar algunos componentes adicionales para asegurar que todo funcione correctamente.",
+    "install_hydra": "Instalar Hydra",
+    "delete_previous_installation": "Eliminar contenido de instalaciones anteriores",
+    "downloading_title": "Descargando Hydra",
+    "installing_title": "Instalando Hydra",
+    "progress": "{{downloaded}} de {{total}}",
+    "done_title": "Todo listo",
+    "done_message": "Hydra está instalado. Encontrarás el acceso directo en tu escritorio.",
+    "open_hydra": "Abrir Hydra",
+    "try_again": "Reintentar",
+    "install_anyway": "Instalar igualmente"
+  },
+  "uninstall": {
+    "confirm": "¿Desinstalar Hydra? Tu biblioteca, tus partidas guardadas y tu configuración se quedan en este PC.",
+    "done": "Hydra se desinstaló.",
+    "in_use": "Hydra sigue abierto. Ciérralo e inténtalo de nuevo.",
+    "failed": "No se pudo desinstalar Hydra por completo."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra sigue abierto",
+    "hydra_running_body": "Cierra Hydra para que se puedan eliminar los datos de la instalación anterior y vuelve a intentarlo.",
+    "cleanup_failed_title": "No se pudieron eliminar los datos anteriores",
+    "cleanup_failed_body": "La carpeta de Hydra en AppData no se pudo mover a la Papelera de reciclaje. Se dejó intacta.",
+    "offline_title": "Sin conexión a internet",
+    "offline_body": "No se pudo contactar con los servidores de Hydra. Revisa tu conexión y vuelve a intentarlo.",
+    "unreachable_title": "No se pudo contactar con los servidores de Hydra",
+    "unreachable_body": "La conexión expiró. Revisa tu conexión o firewall y vuelve a intentarlo.",
+    "server_error_title": "Los servidores de Hydra tuvieron un problema",
+    "server_error_body": "El servicio de descarga devolvió un error. Espera unos minutos y vuelve a intentarlo.",
+    "bad_release_title": "No se encontró la última versión",
+    "bad_release_body": "La información de versión recibida estaba incompleta. Esto suele resolverse en unos minutos.",
+    "verify_failed_title": "La descarga no pasó la verificación",
+    "verify_failed_body": "Los archivos de Hydra no coinciden con su firma, así que no se instaló nada. Inténtalo de nuevo en unos minutos.",
+    "interrupted_title": "Descarga interrumpida",
+    "interrupted_body": "La conexión se cortó en {{progress}}. La descarga empieza de nuevo al reintentar.",
+    "disk_full_title": "No hay suficiente espacio en disco",
+    "disk_full_body": "Libera espacio en la unidad de Windows y vuelve a intentarlo.",
+    "file_error_title": "No se pudieron guardar los archivos de Hydra",
+    "file_error_body": "Windows bloqueó la escritura de los archivos de Hydra. Revisa tu antivirus e inténtalo de nuevo.",
+    "install_failed_title": "No se pudo instalar Hydra",
+    "install_failed_body": "Puede que Hydra siga abierto. Ciérralo e inténtalo de nuevo.",
+    "launch_failed_title": "Hydra no se abrió",
+    "launch_failed_body": "Windows o tu antivirus impidió que Hydra se abriera. Inténtalo de nuevo y permite que se ejecute.",
+    "unknown_title": "Algo salió mal",
+    "unknown_body": "La instalación no pudo continuar. Vuelve a intentarlo. Si persiste, los detalles de abajo ayudan al reportarlo."
+  }
+}

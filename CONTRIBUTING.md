@@ -14,9 +14,6 @@ GNU builds also work with a compatible MinGW toolchain.
 
 ## Building
 
-The translations are a submodule, so clone with `--recursive`, or run
-`git submodule update --init` in an existing clone.
-
 ```powershell
 cargo build --release --target x86_64-pc-windows-msvc --locked
 ```
@@ -61,7 +58,7 @@ key.
 | Flag | Effect |
 | --- | --- |
 | `--software` | Force the WARP software renderer |
-| `--lang <code>` | Override the Windows language with a hydra-locales code, such as `fr` or `pt-BR` |
+| `--lang <code>` | Override the Windows language with a translation's code, such as `fr` or `pt-BR` |
 | `--preview <state>` | Render one state at a fixed animation time, with no networking |
 | `--time <seconds>` | Animation time for `--preview` |
 | `--capture <file.bmp>` | Save the previewed frame and exit |
@@ -91,25 +88,25 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
 | `src/language.rs` | Picking the translation and its writing direction |
 | `build.rs` | Windows resources, and the table of embedded translations |
 | `assets/` | Logo and icon, embedded in the executable |
-| `assets/locales/` | The [hydra-locales](https://github.com/hydralauncher/hydra-locales) submodule; the installer's strings are in `installer/` |
+| `assets/locales/` | The translations, one JSON file per language |
 
 ## Translations
 
-The strings live in [hydra-locales](https://github.com/hydralauncher/hydra-locales),
-in its `installer/` folder, shared with Hydra's other apps and checked by that
-repository's CI. `assets/locales` is that repository as a submodule.
+Each language is one file in `assets/locales`, named by its code: `fr.json`,
+`pt-BR.json`. Strings are grouped by screen (`install`, `uninstall`, `errors`), keys
+are snake_case, and `{{name}}` marks a value filled in at run time. Each error has
+an `errors.<kind>_title` and an `errors.<kind>_body`.
 
-`build.rs` embeds every file in `assets/locales/installer`, English first, so the
-installer has exactly the languages that folder has. Nothing here lists them. The
-build fails if a file is not valid JSON or lacks a key that `en.json` has.
+`build.rs` embeds every file in `assets/locales`, English first, so the installer has
+exactly the languages that folder has. Nothing else lists them. The build fails if a
+file is not valid JSON or lacks a key that `en.json` has.
 
 To change or add a string, or add a language:
 
-1. Make the change in hydra-locales (see its README) and merge it there.
-2. Move the submodule to that commit: `git -C assets/locales pull origin main`, then
-   commit `assets/locales`.
-3. A new key also needs code that reads it, through `language::tr`.
-4. Check the result with `--preview checkbox --lang <code>` and a few `--preview error-<kind>`
+1. Edit the files, or copy `en.json` to `<code>.json` and translate it. Keep the
+   keys and the `{{placeholders}}` as they are.
+2. A new key goes in every file, and needs code that reads it, through `language::tr`.
+3. Check the result with `--preview checkbox --lang <code>` and a few `--preview error-<kind>`
    states, since longer translations can wrap.
 
 The Windows user language picks the translation: the same code (`pt-BR`), else the

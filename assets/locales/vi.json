@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Chúng tôi cần tải về một vài thành phần bổ sung để mọi thứ hoạt động trơn tru.",
+    "install_hydra": "Cài đặt Hydra",
+    "delete_previous_installation": "Xóa dữ liệu của các lần cài đặt trước",
+    "downloading_title": "Đang tải Hydra",
+    "installing_title": "Đang cài đặt Hydra",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "Hoàn tất",
+    "done_message": "Đã cài đặt Hydra. Bạn có thể tìm thấy Hydra trên màn hình nền.",
+    "open_hydra": "Mở Hydra",
+    "try_again": "Thử lại",
+    "install_anyway": "Vẫn cài đặt"
+  },
+  "uninstall": {
+    "confirm": "Gỡ cài đặt Hydra? Thư viện, dữ liệu lưu game và cài đặt của bạn vẫn được giữ lại trên PC này.",
+    "done": "Đã gỡ cài đặt Hydra.",
+    "in_use": "Hydra vẫn đang mở. Hãy đóng Hydra rồi thử lại.",
+    "failed": "Không thể gỡ cài đặt Hydra hoàn toàn."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra vẫn đang chạy",
+    "hydra_running_body": "Hãy đóng Hydra để có thể xóa dữ liệu của lần cài đặt trước, rồi thử lại.",
+    "cleanup_failed_title": "Không thể xóa dữ liệu cũ",
+    "cleanup_failed_body": "Không thể chuyển thư mục Hydra trong AppData vào Thùng rác. Thư mục vẫn được giữ nguyên.",
+    "offline_title": "Không có kết nối Internet",
+    "offline_body": "Không thể kết nối tới máy chủ của Hydra. Hãy kiểm tra kết nối mạng rồi thử lại.",
+    "unreachable_title": "Không thể kết nối tới máy chủ Hydra",
+    "unreachable_body": "Kết nối đã hết thời gian chờ. Hãy kiểm tra kết nối mạng hoặc tường lửa rồi thử lại.",
+    "server_error_title": "Máy chủ Hydra gặp sự cố",
+    "server_error_body": "Dịch vụ tải về đã báo lỗi. Hãy đợi vài phút rồi thử lại.",
+    "bad_release_title": "Không tìm thấy phiên bản mới nhất",
+    "bad_release_body": "Thông tin phiên bản mà Hydra nhận được chưa đầy đủ. Lỗi này thường tự hết sau vài phút.",
+    "verify_failed_title": "Không xác minh được bản tải về",
+    "verify_failed_body": "Các tệp của Hydra không khớp với chữ ký nên chưa có gì được cài đặt. Vui lòng thử lại sau vài phút.",
+    "interrupted_title": "Quá trình tải bị gián đoạn",
+    "interrupted_body": "Kết nối bị ngắt khi đã tải {{progress}}. Khi thử lại, quá trình tải sẽ bắt đầu lại từ đầu.",
+    "disk_full_title": "Không đủ dung lượng ổ đĩa",
+    "disk_full_body": "Hãy giải phóng dung lượng trên ổ đĩa cài Windows rồi thử lại.",
+    "file_error_title": "Không thể lưu các tệp của Hydra",
+    "file_error_body": "Windows đã chặn việc ghi các tệp của Hydra. Hãy kiểm tra phần mềm chống vi-rút rồi thử lại.",
+    "install_failed_title": "Không thể cài đặt Hydra",
+    "install_failed_body": "Có thể Hydra vẫn đang mở. Hãy đóng Hydra rồi thử lại.",
+    "launch_failed_title": "Không thể mở Hydra",
+    "launch_failed_body": "Windows hoặc phần mềm chống vi-rút đã chặn Hydra khởi động. Hãy thử lại và cho phép Hydra chạy.",
+    "unknown_title": "Đã xảy ra lỗi",
+    "unknown_body": "Không thể tiếp tục cài đặt. Vui lòng thử lại. Nếu lỗi vẫn tiếp diễn, thông tin chi tiết bên dưới sẽ hữu ích khi bạn báo cáo lỗi."
+  }
+}

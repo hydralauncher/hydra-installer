@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Nous devons télécharger quelques composants supplémentaires pour que tout fonctionne correctement.",
+    "install_hydra": "Installer Hydra",
+    "delete_previous_installation": "Supprimer les données des installations précédentes",
+    "downloading_title": "Téléchargement d'Hydra",
+    "installing_title": "Installation d'Hydra",
+    "progress": "{{downloaded}} sur {{total}}",
+    "done_title": "Terminé",
+    "done_message": "Hydra est installé. Vous le trouverez sur votre bureau.",
+    "open_hydra": "Ouvrir Hydra",
+    "try_again": "Réessayer",
+    "install_anyway": "Installer quand même"
+  },
+  "uninstall": {
+    "confirm": "Désinstaller Hydra ? Votre bibliothèque, vos sauvegardes et vos paramètres resteront sur ce PC.",
+    "done": "Hydra a été désinstallé.",
+    "in_use": "Hydra est toujours ouvert. Fermez-le, puis réessayez.",
+    "failed": "La désinstallation d'Hydra n'a pas pu aboutir."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra est toujours en cours d'exécution",
+    "hydra_running_body": "Fermez Hydra pour supprimer les données de l'installation précédente, puis réessayez.",
+    "cleanup_failed_title": "Impossible de supprimer les données précédentes",
+    "cleanup_failed_body": "Le dossier Hydra dans AppData n'a pas pu être déplacé vers la Corbeille. Il n'a pas été modifié.",
+    "offline_title": "Aucune connexion Internet",
+    "offline_body": "Impossible de joindre les serveurs d'Hydra. Vérifiez votre connexion, puis réessayez.",
+    "unreachable_title": "Impossible de joindre les serveurs d'Hydra",
+    "unreachable_body": "La connexion a expiré. Vérifiez votre connexion ou votre pare-feu, puis réessayez.",
+    "server_error_title": "Les serveurs d'Hydra ont rencontré un problème",
+    "server_error_body": "Le service de téléchargement a renvoyé une erreur. Attendez quelques minutes, puis réessayez.",
+    "bad_release_title": "Impossible de trouver la dernière version",
+    "bad_release_body": "Les informations de version reçues par Hydra sont incomplètes. Le problème se résout généralement de lui-même en quelques minutes.",
+    "verify_failed_title": "Le téléchargement n'a pas pu être vérifié",
+    "verify_failed_body": "La signature des fichiers d'Hydra ne correspond pas. Rien n'a été installé. Réessayez dans quelques minutes.",
+    "interrupted_title": "Téléchargement interrompu",
+    "interrupted_body": "La connexion a été interrompue à {{progress}}. Le téléchargement recommencera lorsque vous réessayerez.",
+    "disk_full_title": "Espace disque insuffisant",
+    "disk_full_body": "Libérez de l'espace sur votre lecteur Windows, puis réessayez.",
+    "file_error_title": "Impossible d'enregistrer les fichiers d'Hydra",
+    "file_error_body": "Windows a bloqué l'écriture des fichiers d'Hydra. Vérifiez votre antivirus, puis réessayez.",
+    "install_failed_title": "Impossible d'installer Hydra",
+    "install_failed_body": "Hydra est peut-être encore ouvert. Fermez-le, puis réessayez.",
+    "launch_failed_title": "Hydra ne s'est pas ouvert",
+    "launch_failed_body": "Windows ou votre antivirus a empêché Hydra de démarrer. Réessayez et autorisez son exécution.",
+    "unknown_title": "Une erreur s'est produite",
+    "unknown_body": "L'installation n'a pas pu continuer. Réessayez. Si le problème persiste, les détails ci-dessous vous aideront à le signaler."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "모든 기능이 원활하게 작동하도록 몇 가지 추가 구성 요소를 다운로드해야 합니다.",
+    "install_hydra": "Hydra 설치",
+    "delete_previous_installation": "이전 설치 데이터 삭제",
+    "downloading_title": "Hydra 다운로드 중",
+    "installing_title": "Hydra 설치 중",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "설치 완료",
+    "done_message": "Hydra가 설치되었습니다. 바탕 화면에서 찾을 수 있습니다.",
+    "open_hydra": "Hydra 열기",
+    "try_again": "다시 시도",
+    "install_anyway": "그래도 설치"
+  },
+  "uninstall": {
+    "confirm": "Hydra를 제거하시겠습니까? 라이브러리, 저장 데이터, 설정은 이 PC에 그대로 남습니다.",
+    "done": "Hydra가 제거되었습니다.",
+    "in_use": "Hydra가 아직 열려 있습니다. Hydra를 닫은 후 다시 시도하세요.",
+    "failed": "Hydra를 완전히 제거하지 못했습니다."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra가 실행 중입니다",
+    "hydra_running_body": "이전 설치 데이터를 삭제할 수 있도록 Hydra를 닫은 후 다시 시도하세요.",
+    "cleanup_failed_title": "이전 데이터를 삭제할 수 없습니다",
+    "cleanup_failed_body": "AppData에 있는 Hydra 폴더를 휴지통으로 이동하지 못했습니다. 폴더는 변경되지 않았습니다.",
+    "offline_title": "인터넷 연결 없음",
+    "offline_body": "Hydra 서버에 연결할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도하세요.",
+    "unreachable_title": "Hydra 서버에 연결할 수 없습니다",
+    "unreachable_body": "연결 시간이 초과되었습니다. 네트워크 연결 또는 방화벽을 확인한 후 다시 시도하세요.",
+    "server_error_title": "Hydra 서버에 문제가 발생했습니다",
+    "server_error_body": "다운로드 서비스에서 오류를 반환했습니다. 몇 분 후에 다시 시도하세요.",
+    "bad_release_title": "최신 버전을 찾을 수 없습니다",
+    "bad_release_body": "Hydra가 받은 버전 정보가 불완전합니다. 보통 몇 분 안에 자동으로 해결됩니다.",
+    "verify_failed_title": "다운로드 검증에 실패했습니다",
+    "verify_failed_body": "Hydra 파일이 서명과 일치하지 않아 아무것도 설치되지 않았습니다. 몇 분 후에 다시 시도하세요.",
+    "interrupted_title": "다운로드가 중단되었습니다",
+    "interrupted_body": "{{progress}} 지점에서 연결이 끊어졌습니다. 다시 시도하면 다운로드가 처음부터 다시 시작됩니다.",
+    "disk_full_title": "디스크 공간이 부족합니다",
+    "disk_full_body": "Windows가 설치된 드라이브의 공간을 확보한 후 다시 시도하세요.",
+    "file_error_title": "Hydra 파일을 저장할 수 없습니다",
+    "file_error_body": "Windows에서 Hydra 파일 쓰기를 차단했습니다. 바이러스 백신 프로그램을 확인한 후 다시 시도하세요.",
+    "install_failed_title": "Hydra를 설치할 수 없습니다",
+    "install_failed_body": "Hydra가 아직 열려 있을 수 있습니다. Hydra를 닫은 후 다시 시도하세요.",
+    "launch_failed_title": "Hydra를 실행하지 못했습니다",
+    "launch_failed_body": "Windows 또는 바이러스 백신 프로그램이 Hydra 실행을 차단했습니다. 다시 시도하고 실행을 허용하세요.",
+    "unknown_title": "문제가 발생했습니다",
+    "unknown_body": "설치를 계속할 수 없습니다. 다시 시도하세요. 문제가 계속되면 보고할 때 아래 세부 정보가 도움이 됩니다."
+  }
+}

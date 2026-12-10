@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "すべてが問題なく動作するよう、追加のコンポーネントをいくつかダウンロードする必要があります。",
+    "install_hydra": "Hydraをインストール",
+    "delete_previous_installation": "以前のインストールのデータを削除",
+    "downloading_title": "Hydraをダウンロード中",
+    "installing_title": "Hydraをインストール中",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "完了しました",
+    "done_message": "Hydraをインストールしました。デスクトップから起動できます。",
+    "open_hydra": "Hydraを起動",
+    "try_again": "再試行",
+    "install_anyway": "このままインストール"
+  },
+  "uninstall": {
+    "confirm": "Hydraをアンインストールしますか？ライブラリ、セーブデータ、設定はこのPCに残ります。",
+    "done": "Hydraをアンインストールしました。",
+    "in_use": "Hydraがまだ起動しています。終了してから、もう一度お試しください。",
+    "failed": "Hydraを完全にはアンインストールできませんでした。"
+  },
+  "errors": {
+    "hydra_running_title": "Hydraが実行中です",
+    "hydra_running_body": "以前のインストールのデータを削除できるよう、Hydraを終了してから、もう一度お試しください。",
+    "cleanup_failed_title": "以前のデータを削除できませんでした",
+    "cleanup_failed_body": "AppData内のHydraフォルダをごみ箱に移動できませんでした。フォルダは変更されていません。",
+    "offline_title": "インターネットに接続されていません",
+    "offline_body": "Hydraのサーバーに接続できませんでした。インターネット接続を確認して、もう一度お試しください。",
+    "unreachable_title": "Hydraのサーバーに接続できません",
+    "unreachable_body": "接続がタイムアウトしました。ネットワーク接続やファイアウォールを確認して、もう一度お試しください。",
+    "server_error_title": "Hydraのサーバーで問題が発生しました",
+    "server_error_body": "ダウンロードサービスがエラーを返しました。数分待ってから、もう一度お試しください。",
+    "bad_release_title": "最新バージョンが見つかりませんでした",
+    "bad_release_body": "Hydraが受信したバージョン情報が不完全でした。通常は数分で解消されます。",
+    "verify_failed_title": "ダウンロードの検証に失敗しました",
+    "verify_failed_body": "Hydraのファイルが署名と一致しなかったため、何もインストールされていません。数分後にもう一度お試しください。",
+    "interrupted_title": "ダウンロードが中断されました",
+    "interrupted_body": "{{progress}} の時点で接続が切断されました。再試行すると、ダウンロードは最初からやり直しになります。",
+    "disk_full_title": "ディスクの空き容量が不足しています",
+    "disk_full_body": "Windowsがインストールされているドライブの空き容量を増やしてから、もう一度お試しください。",
+    "file_error_title": "Hydraのファイルを保存できませんでした",
+    "file_error_body": "WindowsによってHydraのファイルの書き込みがブロックされました。ウイルス対策ソフトを確認して、もう一度お試しください。",
+    "install_failed_title": "Hydraをインストールできませんでした",
+    "install_failed_body": "Hydraがまだ起動している可能性があります。終了してから、もう一度お試しください。",
+    "launch_failed_title": "Hydraを起動できませんでした",
+    "launch_failed_body": "Windowsまたはウイルス対策ソフトによって、Hydraの起動がブロックされました。もう一度お試しいただき、実行を許可してください。",
+    "unknown_title": "問題が発生しました",
+    "unknown_body": "インストールを続行できませんでした。もう一度お試しください。問題が繰り返し発生する場合は、報告の際に以下の詳細情報が役立ちます。"
+  }
+}

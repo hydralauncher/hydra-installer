@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Vi behöver ladda ner några extra komponenter så att allt fungerar smidigt.",
+    "install_hydra": "Installera Hydra",
+    "delete_previous_installation": "Ta bort innehåll från tidigare installationer",
+    "downloading_title": "Laddar ner Hydra",
+    "installing_title": "Installerar Hydra",
+    "progress": "{{downloaded}} av {{total}}",
+    "done_title": "Allt klart",
+    "done_message": "Hydra är installerad. Du hittar den på skrivbordet.",
+    "open_hydra": "Öppna Hydra",
+    "try_again": "Försök igen",
+    "install_anyway": "Installera ändå"
+  },
+  "uninstall": {
+    "confirm": "Vill du avinstallera Hydra? Ditt bibliotek, dina sparfiler och inställningar finns kvar på den här datorn.",
+    "done": "Hydra har avinstallerats.",
+    "in_use": "Hydra är fortfarande öppen. Stäng den och försök igen.",
+    "failed": "Hydra kunde inte avinstalleras helt."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra körs fortfarande",
+    "hydra_running_body": "Stäng Hydra så att data från den tidigare installationen kan tas bort och försök sedan igen.",
+    "cleanup_failed_title": "Kunde inte ta bort tidigare data",
+    "cleanup_failed_body": "Hydra-mappen i AppData kunde inte flyttas till Papperskorgen. Den har lämnats orörd.",
+    "offline_title": "Ingen internetanslutning",
+    "offline_body": "Det gick inte att nå Hydras servrar. Kontrollera anslutningen och försök igen.",
+    "unreachable_title": "Kan inte nå Hydras servrar",
+    "unreachable_body": "Tidsgränsen för anslutningen överskreds. Kontrollera anslutningen eller brandväggen och försök sedan igen.",
+    "server_error_title": "Problem med Hydras servrar",
+    "server_error_body": "Nedladdningstjänsten returnerade ett fel. Vänta några minuter och försök igen.",
+    "bad_release_title": "Kunde inte hitta den senaste versionen",
+    "bad_release_body": "Versionsinformationen som Hydra tog emot var ofullständig. Det brukar lösa sig av sig självt inom några minuter.",
+    "verify_failed_title": "Nedladdningen kunde inte verifieras",
+    "verify_failed_body": "Hydras filer matchade inte sin signatur, så inget installerades. Försök igen om några minuter.",
+    "interrupted_title": "Nedladdningen avbröts",
+    "interrupted_body": "Anslutningen bröts vid {{progress}}. Nedladdningen börjar om från början när du försöker igen.",
+    "disk_full_title": "Inte tillräckligt med diskutrymme",
+    "disk_full_body": "Frigör utrymme på Windows-enheten och försök sedan igen.",
+    "file_error_title": "Kunde inte spara Hydras filer",
+    "file_error_body": "Windows blockerade skrivningen av Hydras filer. Kontrollera ditt antivirusprogram och försök igen.",
+    "install_failed_title": "Kunde inte installera Hydra",
+    "install_failed_body": "Hydra kan fortfarande vara öppen. Stäng den och försök igen.",
+    "launch_failed_title": "Hydra kunde inte öppnas",
+    "launch_failed_body": "Windows eller ditt antivirusprogram hindrade Hydra från att starta. Försök igen och tillåt programmet att köras.",
+    "unknown_title": "Något gick fel",
+    "unknown_body": "Installationen kunde inte fortsätta. Försök igen. Om problemet kvarstår är informationen nedan till hjälp när du rapporterar det."
+  }
+}

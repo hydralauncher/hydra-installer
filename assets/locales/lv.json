@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Mums jālejupielādē daži papildu komponenti, lai viss darbotos nevainojami.",
+    "install_hydra": "Instalēt Hydra",
+    "delete_previous_installation": "Dzēst iepriekšējo instalāciju saturu",
+    "downloading_title": "Lejupielādē Hydra",
+    "installing_title": "Instalē Hydra",
+    "progress": "{{downloaded}} no {{total}}",
+    "done_title": "Viss gatavs",
+    "done_message": "Hydra ir instalēta. To atradīsiet darbvirsmā.",
+    "open_hydra": "Atvērt Hydra",
+    "try_again": "Mēģināt vēlreiz",
+    "install_anyway": "Tomēr instalēt"
+  },
+  "uninstall": {
+    "confirm": "Vai vēlaties atinstalēt Hydra? Jūsu bibliotēka, saglabājumi un iestatījumi paliks šajā datorā.",
+    "done": "Hydra ir atinstalēta.",
+    "in_use": "Hydra joprojām ir atvērta. Aizveriet to un mēģiniet vēlreiz.",
+    "failed": "Hydra neizdevās pilnībā atinstalēt."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra joprojām darbojas",
+    "hydra_running_body": "Aizveriet Hydra, lai varētu noņemt iepriekšējās instalācijas datus, un mēģiniet vēlreiz.",
+    "cleanup_failed_title": "Neizdevās noņemt iepriekšējos datus",
+    "cleanup_failed_body": "Hydra mapi mapē AppData neizdevās pārvietot uz atkritni. Tā netika mainīta.",
+    "offline_title": "Nav interneta savienojuma",
+    "offline_body": "Neizdevās sazināties ar Hydra serveriem. Pārbaudiet savienojumu un mēģiniet vēlreiz.",
+    "unreachable_title": "Nevar sazināties ar Hydra serveriem",
+    "unreachable_body": "Savienojumam iestājās noildze. Pārbaudiet savienojumu vai ugunsmūri un mēģiniet vēlreiz.",
+    "server_error_title": "Hydra serveros radās problēma",
+    "server_error_body": "Lejupielādes pakalpojums atgrieza kļūdu. Uzgaidiet dažas minūtes un mēģiniet vēlreiz.",
+    "bad_release_title": "Neizdevās atrast jaunāko versiju",
+    "bad_release_body": "Hydra saņemtā informācija par versiju bija nepilnīga. Parasti tas atrisinās pats no sevis dažu minūšu laikā.",
+    "verify_failed_title": "Lejupielādi neizdevās pārbaudīt",
+    "verify_failed_body": "Hydra faili neatbilda to parakstam, tāpēc nekas netika instalēts. Mēģiniet vēlreiz pēc dažām minūtēm.",
+    "interrupted_title": "Lejupielāde pārtraukta",
+    "interrupted_body": "Savienojums pārtrūka pie {{progress}}. Mēģinot vēlreiz, lejupielāde sāksies no sākuma.",
+    "disk_full_title": "Nepietiek vietas diskā",
+    "disk_full_body": "Atbrīvojiet vietu Windows diskā un mēģiniet vēlreiz.",
+    "file_error_title": "Neizdevās saglabāt Hydra failus",
+    "file_error_body": "Windows bloķēja Hydra failu rakstīšanu. Pārbaudiet savu pretvīrusu programmu un mēģiniet vēlreiz.",
+    "install_failed_title": "Neizdevās instalēt Hydra",
+    "install_failed_body": "Iespējams, Hydra joprojām ir atvērta. Aizveriet to un mēģiniet vēlreiz.",
+    "launch_failed_title": "Hydra netika atvērta",
+    "launch_failed_body": "Windows vai jūsu pretvīrusu programma neļāva atvērt Hydra. Mēģiniet vēlreiz un atļaujiet tai darboties.",
+    "unknown_title": "Kaut kas nogāja greizi",
+    "unknown_body": "Instalēšanu neizdevās turpināt. Mēģiniet vēlreiz. Ja tas atkārtojas, tālāk norādītā informācija palīdzēs, ziņojot par problēmu."
+  }
+}

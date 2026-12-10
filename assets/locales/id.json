@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Kami perlu mengunduh beberapa komponen tambahan agar semuanya berjalan lancar.",
+    "install_hydra": "Instal Hydra",
+    "delete_previous_installation": "Hapus konten dari instalasi sebelumnya",
+    "downloading_title": "Mengunduh Hydra",
+    "installing_title": "Menginstal Hydra",
+    "progress": "{{downloaded}} dari {{total}}",
+    "done_title": "Semua beres",
+    "done_message": "Hydra sudah terinstal. Kamu bisa menemukannya di desktop.",
+    "open_hydra": "Buka Hydra",
+    "try_again": "Coba lagi",
+    "install_anyway": "Tetap instal"
+  },
+  "uninstall": {
+    "confirm": "Hapus instalasi Hydra? Pustaka, data simpanan, dan pengaturanmu tetap ada di PC ini.",
+    "done": "Instalasi Hydra telah dihapus.",
+    "in_use": "Hydra masih terbuka. Tutup Hydra, lalu coba lagi.",
+    "failed": "Instalasi Hydra tidak dapat dihapus sepenuhnya."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra masih berjalan",
+    "hydra_running_body": "Tutup Hydra agar data instalasi sebelumnya bisa dihapus, lalu coba lagi.",
+    "cleanup_failed_title": "Gagal menghapus data sebelumnya",
+    "cleanup_failed_body": "Folder Hydra di AppData tidak dapat dipindahkan ke Keranjang Sampah. Folder tersebut dibiarkan apa adanya.",
+    "offline_title": "Tidak ada koneksi internet",
+    "offline_body": "Server Hydra tidak dapat dijangkau. Periksa koneksi kamu, lalu coba lagi.",
+    "unreachable_title": "Tidak dapat menjangkau server Hydra",
+    "unreachable_body": "Waktu koneksi habis. Periksa koneksi atau firewall kamu, lalu coba lagi.",
+    "server_error_title": "Server Hydra sedang bermasalah",
+    "server_error_body": "Layanan unduhan mengalami error. Tunggu beberapa menit, lalu coba lagi.",
+    "bad_release_title": "Versi terbaru tidak ditemukan",
+    "bad_release_body": "Informasi versi yang diterima Hydra tidak lengkap. Biasanya masalah ini beres sendiri dalam beberapa menit.",
+    "verify_failed_title": "Unduhan gagal diverifikasi",
+    "verify_failed_body": "File Hydra tidak cocok dengan tanda tangan digitalnya, jadi tidak ada yang diinstal. Coba lagi dalam beberapa menit.",
+    "interrupted_title": "Unduhan terputus",
+    "interrupted_body": "Koneksi terputus di {{progress}}. Unduhan akan dimulai dari awal saat kamu mencoba lagi.",
+    "disk_full_title": "Ruang disk tidak cukup",
+    "disk_full_body": "Kosongkan ruang di drive Windows, lalu coba lagi.",
+    "file_error_title": "Gagal menyimpan file Hydra",
+    "file_error_body": "Windows memblokir penulisan file Hydra. Periksa antivirus kamu, lalu coba lagi.",
+    "install_failed_title": "Gagal menginstal Hydra",
+    "install_failed_body": "Hydra mungkin masih terbuka. Tutup Hydra, lalu coba lagi.",
+    "launch_failed_title": "Hydra tidak terbuka",
+    "launch_failed_body": "Windows atau antivirus kamu mencegah Hydra terbuka. Coba lagi dan izinkan Hydra berjalan.",
+    "unknown_title": "Terjadi error",
+    "unknown_body": "Instalasi tidak dapat dilanjutkan. Coba lagi. Jika terus terjadi, detail di bawah ini akan membantu saat melaporkannya."
+  }
+}

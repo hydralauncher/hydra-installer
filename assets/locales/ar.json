@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "نحتاج إلى تنزيل بعض المكونات الإضافية لضمان عمل كل شيء بسلاسة.",
+    "install_hydra": "تثبيت Hydra",
+    "delete_previous_installation": "حذف محتوى عمليات التثبيت السابقة",
+    "downloading_title": "جارٍ تنزيل Hydra",
+    "installing_title": "جارٍ تثبيت Hydra",
+    "progress": "{{downloaded}} من {{total}}",
+    "done_title": "كل شيء جاهز",
+    "done_message": "تم تثبيت Hydra. ستجده على سطح المكتب.",
+    "open_hydra": "فتح Hydra",
+    "try_again": "حاول مرة أخرى",
+    "install_anyway": "التثبيت على أي حال"
+  },
+  "uninstall": {
+    "confirm": "هل تريد إلغاء تثبيت Hydra؟ ستبقى مكتبتك وملفات الحفظ والإعدادات على هذا الجهاز.",
+    "done": "تم إلغاء تثبيت Hydra.",
+    "in_use": "لا يزال Hydra مفتوحًا. أغلقه ثم حاول مرة أخرى.",
+    "failed": "تعذّر إلغاء تثبيت Hydra بالكامل."
+  },
+  "errors": {
+    "hydra_running_title": "لا يزال Hydra قيد التشغيل",
+    "hydra_running_body": "أغلق Hydra حتى يمكن إزالة بيانات التثبيت السابق، ثم حاول مرة أخرى.",
+    "cleanup_failed_title": "تعذّرت إزالة البيانات السابقة",
+    "cleanup_failed_body": "تعذّر نقل مجلد Hydra الموجود في AppData إلى سلة المحذوفات، وقد بقي كما هو دون تغيير.",
+    "offline_title": "لا يوجد اتصال بالإنترنت",
+    "offline_body": "تعذّر الوصول إلى خوادم Hydra. تحقق من الاتصال ثم حاول مرة أخرى.",
+    "unreachable_title": "تعذّر الوصول إلى خوادم Hydra",
+    "unreachable_body": "انتهت مهلة الاتصال. تحقق من الاتصال أو من جدار الحماية، ثم حاول مرة أخرى.",
+    "server_error_title": "حدثت مشكلة في خوادم Hydra",
+    "server_error_body": "واجهت خدمة التنزيل خطأً. انتظر بضع دقائق ثم حاول مرة أخرى.",
+    "bad_release_title": "تعذّر العثور على أحدث إصدار",
+    "bad_release_body": "معلومات الإصدار التي تلقاها Hydra غير مكتملة. عادةً ما تُحل هذه المشكلة تلقائيًا خلال بضع دقائق.",
+    "verify_failed_title": "فشل التحقق من التنزيل",
+    "verify_failed_body": "لم تتطابق ملفات Hydra مع توقيعها، لذا لم يتم تثبيت أي شيء. حاول مرة أخرى بعد بضع دقائق.",
+    "interrupted_title": "انقطع التنزيل",
+    "interrupted_body": "انقطع الاتصال عند {{progress}}. سيبدأ التنزيل من جديد عند إعادة المحاولة.",
+    "disk_full_title": "لا توجد مساحة كافية على القرص",
+    "disk_full_body": "حرّر بعض المساحة على محرك أقراص Windows، ثم حاول مرة أخرى.",
+    "file_error_title": "تعذّر حفظ ملفات Hydra",
+    "file_error_body": "منع Windows كتابة ملفات Hydra. تحقق من برنامج مكافحة الفيروسات، ثم حاول مرة أخرى.",
+    "install_failed_title": "تعذّر تثبيت Hydra",
+    "install_failed_body": "ربما لا يزال Hydra مفتوحًا. أغلقه ثم حاول مرة أخرى.",
+    "launch_failed_title": "تعذّر فتح Hydra",
+    "launch_failed_body": "منع Windows أو برنامج مكافحة الفيروسات تشغيل Hydra. حاول مرة أخرى واسمح له بالعمل.",
+    "unknown_title": "حدث خطأ ما",
+    "unknown_body": "تعذّر متابعة التثبيت. حاول مرة أخرى. إذا تكررت المشكلة، فستساعدك التفاصيل أدناه عند الإبلاغ عنها."
+  }
+}

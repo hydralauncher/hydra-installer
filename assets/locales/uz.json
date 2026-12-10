@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Hammasi muammosiz ishlashi uchun bir nechta qoʻshimcha komponentlarni yuklab olishimiz kerak.",
+    "install_hydra": "Hydraʼni oʻrnatish",
+    "delete_previous_installation": "Oldingi oʻrnatishlardan qolgan maʼlumotlarni oʻchirish",
+    "downloading_title": "Hydra yuklab olinmoqda",
+    "installing_title": "Hydra oʻrnatilmoqda",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "Hammasi tayyor",
+    "done_message": "Hydra oʻrnatildi. Uni ish stolida topasiz.",
+    "open_hydra": "Hydraʼni ochish",
+    "try_again": "Qayta urinish",
+    "install_anyway": "Baribir oʻrnatish"
+  },
+  "uninstall": {
+    "confirm": "Hydra oʻchirib tashlansinmi? Kutubxonangiz, saqlangan oʻyinlaringiz va sozlamalaringiz shu kompyuterda qoladi.",
+    "done": "Hydra oʻchirib tashlandi.",
+    "in_use": "Hydra hali ochiq. Uni yoping va qayta urinib koʻring.",
+    "failed": "Hydraʼni toʻliq oʻchirib boʻlmadi."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra hali ishlamoqda",
+    "hydra_running_body": "Oldingi oʻrnatish maʼlumotlarini oʻchirish uchun Hydraʼni yoping, soʻng qayta urinib koʻring.",
+    "cleanup_failed_title": "Oldingi maʼlumotlarni oʻchirib boʻlmadi",
+    "cleanup_failed_body": "AppData ichidagi Hydra papkasini Savatga koʻchirib boʻlmadi. U oʻzgarishsiz qoldi.",
+    "offline_title": "Internetga ulanish yoʻq",
+    "offline_body": "Hydra serverlariga ulanib boʻlmadi. Ulanishni tekshirib, qayta urinib koʻring.",
+    "unreachable_title": "Hydra serverlariga ulanib boʻlmayapti",
+    "unreachable_body": "Ulanish vaqti tugadi. Ulanishni yoki xavfsizlik devorini tekshirib, qayta urinib koʻring.",
+    "server_error_title": "Hydra serverlarida muammo yuz berdi",
+    "server_error_body": "Yuklab olish xizmati xato qaytardi. Bir necha daqiqa kutib, qayta urinib koʻring.",
+    "bad_release_title": "Soʻnggi versiya topilmadi",
+    "bad_release_body": "Hydra olgan versiya maʼlumotlari toʻliq emas edi. Odatda bu bir necha daqiqada oʻz-oʻzidan hal boʻladi.",
+    "verify_failed_title": "Yuklab olish tekshiruvdan oʻtmadi",
+    "verify_failed_body": "Hydra fayllari imzosiga mos kelmadi, shuning uchun hech narsa oʻrnatilmadi. Bir necha daqiqadan soʻng qayta urinib koʻring.",
+    "interrupted_title": "Yuklab olish uzildi",
+    "interrupted_body": "Ulanish {{progress}} yuklab olinganda uzildi. Qayta urinsangiz, yuklab olish boshidan boshlanadi.",
+    "disk_full_title": "Diskda joy yetarli emas",
+    "disk_full_body": "Windows diskida joy boʻshating, soʻng qayta urinib koʻring.",
+    "file_error_title": "Hydra fayllarini saqlab boʻlmadi",
+    "file_error_body": "Windows Hydra fayllarini yozishni blokladi. Antivirusni tekshirib, qayta urinib koʻring.",
+    "install_failed_title": "Hydraʼni oʻrnatib boʻlmadi",
+    "install_failed_body": "Hydra hali ochiq boʻlishi mumkin. Uni yoping va qayta urinib koʻring.",
+    "launch_failed_title": "Hydra ochilmadi",
+    "launch_failed_body": "Windows yoki antivirus Hydra ochilishiga toʻsqinlik qildi. Qayta urinib koʻring va uning ishga tushishiga ruxsat bering.",
+    "unknown_title": "Nimadir xato ketdi",
+    "unknown_body": "Oʻrnatishni davom ettirib boʻlmadi. Qayta urinib koʻring. Agar bu takrorlanaversa, quyidagi tafsilotlar muammo haqida xabar berishda yordam beradi."
+  }
+}

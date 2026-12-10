@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Néhány további összetevőt le kell töltenünk, hogy minden zökkenőmentesen működjön.",
+    "install_hydra": "Hydra telepítése",
+    "delete_previous_installation": "Korábbi telepítések adatainak törlése",
+    "downloading_title": "A Hydra letöltése",
+    "installing_title": "A Hydra telepítése",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "Minden kész",
+    "done_message": "A Hydra telepítése befejeződött. Az asztalon találod.",
+    "open_hydra": "Hydra megnyitása",
+    "try_again": "Újrapróbálkozás",
+    "install_anyway": "Telepítés így is"
+  },
+  "uninstall": {
+    "confirm": "Eltávolítod a Hydrát? A könyvtárad, a mentéseid és a beállításaid megmaradnak ezen a számítógépen.",
+    "done": "A Hydra eltávolítása befejeződött.",
+    "in_use": "A Hydra még nyitva van. Zárd be, majd próbáld újra.",
+    "failed": "A Hydrát nem sikerült teljesen eltávolítani."
+  },
+  "errors": {
+    "hydra_running_title": "A Hydra még fut",
+    "hydra_running_body": "Zárd be a Hydrát, hogy a korábbi telepítés adatai törölhetők legyenek, majd próbáld újra.",
+    "cleanup_failed_title": "A korábbi adatok nem törölhetők",
+    "cleanup_failed_body": "Az AppData mappában lévő Hydra mappát nem sikerült áthelyezni a Lomtárba. A mappa érintetlen maradt.",
+    "offline_title": "Nincs internetkapcsolat",
+    "offline_body": "A Hydra szerverei nem érhetők el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
+    "unreachable_title": "A Hydra szerverei nem érhetők el",
+    "unreachable_body": "A kapcsolat túllépte az időkorlátot. Ellenőrizd a kapcsolatot vagy a tűzfalat, majd próbáld újra.",
+    "server_error_title": "Hiba történt a Hydra szerverein",
+    "server_error_body": "A letöltési szolgáltatás hibát jelzett. Várj néhány percet, majd próbáld újra.",
+    "bad_release_title": "Nem található a legújabb verzió",
+    "bad_release_body": "A Hydra által kapott verzióadatok hiányosak. Ez általában néhány percen belül magától megoldódik.",
+    "verify_failed_title": "Az ellenőrzés sikertelen",
+    "verify_failed_body": "A Hydra fájljai nem egyeztek az aláírásukkal, ezért semmi sem lett telepítve. Próbáld újra néhány perc múlva.",
+    "interrupted_title": "A letöltés megszakadt",
+    "interrupted_body": "A kapcsolat megszakadt (letöltve: {{progress}}). Ha újrapróbálod, a letöltés elölről kezdődik.",
+    "disk_full_title": "Nincs elég lemezterület",
+    "disk_full_body": "Szabadíts fel helyet a Windows-meghajtón, majd próbáld újra.",
+    "file_error_title": "A Hydra fájljai nem menthetők",
+    "file_error_body": "A Windows letiltotta a Hydra fájljainak írását. Ellenőrizd a víruskeresőt, majd próbáld újra.",
+    "install_failed_title": "A Hydra telepítése sikertelen",
+    "install_failed_body": "Lehet, hogy a Hydra még nyitva van. Zárd be, majd próbáld újra.",
+    "launch_failed_title": "A Hydra nem indult el",
+    "launch_failed_body": "A Windows vagy a víruskereső megakadályozta a Hydra elindítását. Próbáld újra, és engedélyezd a futtatását.",
+    "unknown_title": "Valami hiba történt",
+    "unknown_body": "A telepítés nem folytatható. Próbáld újra. Ha a hiba továbbra is fennáll, az alábbi részletek segítenek a bejelentésben."
+  }
+}

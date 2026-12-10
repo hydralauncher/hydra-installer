@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Lataamme muutaman lisäkomponentin, jotta kaikki toimii sujuvasti.",
+    "install_hydra": "Asenna Hydra",
+    "delete_previous_installation": "Poista aiempien asennusten sisältö",
+    "downloading_title": "Ladataan Hydraa",
+    "installing_title": "Asennetaan Hydraa",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "Kaikki valmista",
+    "done_message": "Hydra on asennettu. Löydät sen työpöydältä.",
+    "open_hydra": "Avaa Hydra",
+    "try_again": "Yritä uudelleen",
+    "install_anyway": "Asenna silti"
+  },
+  "uninstall": {
+    "confirm": "Poistetaanko Hydra? Kirjastosi, tallennuksesi ja asetuksesi säilyvät tällä tietokoneella.",
+    "done": "Hydra on poistettu.",
+    "in_use": "Hydra on yhä auki. Sulje se ja yritä uudelleen.",
+    "failed": "Hydraa ei voitu poistaa kokonaan."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra on yhä käynnissä",
+    "hydra_running_body": "Sulje Hydra, jotta edellisen asennuksen tiedot voidaan poistaa, ja yritä sitten uudelleen.",
+    "cleanup_failed_title": "Aiempia tietoja ei voitu poistaa",
+    "cleanup_failed_body": "Hydra-kansiota ei voitu siirtää AppData-kansiosta roskakoriin. Kansioon ei koskettu.",
+    "offline_title": "Ei internetyhteyttä",
+    "offline_body": "Hydran palvelimiin ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.",
+    "unreachable_title": "Hydran palvelimet eivät vastaa",
+    "unreachable_body": "Yhteys aikakatkaistiin. Tarkista yhteys tai palomuuri ja yritä uudelleen.",
+    "server_error_title": "Ongelma Hydran palvelimilla",
+    "server_error_body": "Latauspalvelu palautti virheen. Odota muutama minuutti ja yritä uudelleen.",
+    "bad_release_title": "Uusinta versiota ei löytynyt",
+    "bad_release_body": "Hydran saamat versiotiedot olivat puutteelliset. Tämä korjaantuu yleensä itsestään muutamassa minuutissa.",
+    "verify_failed_title": "Latauksen tarkistus epäonnistui",
+    "verify_failed_body": "Hydran tiedostot eivät vastanneet allekirjoitustaan, joten mitään ei asennettu. Yritä uudelleen muutaman minuutin kuluttua.",
+    "interrupted_title": "Lataus keskeytyi",
+    "interrupted_body": "Yhteys katkesi kohdassa {{progress}}. Lataus alkaa alusta, kun yrität uudelleen.",
+    "disk_full_title": "Levytilaa ei ole tarpeeksi",
+    "disk_full_body": "Vapauta tilaa Windows-asemalta ja yritä uudelleen.",
+    "file_error_title": "Hydran tiedostoja ei voitu tallentaa",
+    "file_error_body": "Windows esti Hydran tiedostojen kirjoittamisen. Tarkista virustorjuntasi ja yritä uudelleen.",
+    "install_failed_title": "Hydraa ei voitu asentaa",
+    "install_failed_body": "Hydra saattaa olla yhä auki. Sulje se ja yritä uudelleen.",
+    "launch_failed_title": "Hydra ei avautunut",
+    "launch_failed_body": "Windows tai virustorjuntasi esti Hydran käynnistymisen. Yritä uudelleen ja salli sen käynnistyä.",
+    "unknown_title": "Jokin meni vikaan",
+    "unknown_body": "Asennusta ei voitu jatkaa. Yritä uudelleen. Jos ongelma toistuu, alla olevista tiedoista on apua ongelman ilmoittamisessa."
+  }
+}

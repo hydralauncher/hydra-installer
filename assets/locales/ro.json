@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Trebuie să descărcăm câteva componente suplimentare ca totul să funcționeze fără probleme.",
+    "install_hydra": "Instalează Hydra",
+    "delete_previous_installation": "Șterge conținutul instalărilor anterioare",
+    "downloading_title": "Se descarcă Hydra",
+    "installing_title": "Se instalează Hydra",
+    "progress": "{{downloaded}} din {{total}}",
+    "done_title": "Totul este gata",
+    "done_message": "Instalarea s-a încheiat. Găsești Hydra pe desktop.",
+    "open_hydra": "Deschide Hydra",
+    "try_again": "Încearcă din nou",
+    "install_anyway": "Instalează oricum"
+  },
+  "uninstall": {
+    "confirm": "Dezinstalezi Hydra? Biblioteca, salvările și setările rămân pe acest PC.",
+    "done": "Aplicația Hydra a fost dezinstalată.",
+    "in_use": "Hydra încă rulează. Închide aplicația, apoi încearcă din nou.",
+    "failed": "Nu s-a putut dezinstala complet Hydra."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra încă rulează",
+    "hydra_running_body": "Închide Hydra pentru a putea șterge datele instalării anterioare, apoi încearcă din nou.",
+    "cleanup_failed_title": "Datele vechi nu au putut fi șterse",
+    "cleanup_failed_body": "Folderul Hydra din AppData nu a putut fi mutat în Coșul de reciclare. A rămas neatins.",
+    "offline_title": "Fără conexiune la internet",
+    "offline_body": "Serverele Hydra nu au putut fi contactate. Verifică conexiunea și încearcă din nou.",
+    "unreachable_title": "Serverele Hydra nu răspund",
+    "unreachable_body": "Conexiunea a expirat. Verifică conexiunea sau paravanul de protecție, apoi încearcă din nou.",
+    "server_error_title": "Serverele Hydra au avut o problemă",
+    "server_error_body": "Serviciul de descărcare a returnat o eroare. Așteaptă câteva minute și încearcă din nou.",
+    "bad_release_title": "Ultima versiune nu a fost găsită",
+    "bad_release_body": "Informațiile despre versiune primite de Hydra au fost incomplete. De obicei, problema se rezolvă singură în câteva minute.",
+    "verify_failed_title": "Descărcarea nu a trecut verificarea",
+    "verify_failed_body": "Fișierele Hydra nu corespund semnăturii lor, așa că nu s-a instalat nimic. Încearcă din nou peste câteva minute.",
+    "interrupted_title": "Descărcare întreruptă",
+    "interrupted_body": "Conexiunea s-a întrerupt la {{progress}}. Descărcarea o va lua de la capăt când încerci din nou.",
+    "disk_full_title": "Spațiu insuficient pe disc",
+    "disk_full_body": "Eliberează spațiu pe unitatea Windows, apoi încearcă din nou.",
+    "file_error_title": "Fișierele Hydra nu au putut fi salvate",
+    "file_error_body": "Windows a blocat scrierea fișierelor Hydra. Verifică antivirusul, apoi încearcă din nou.",
+    "install_failed_title": "Nu s-a putut instala Hydra",
+    "install_failed_body": "Este posibil ca Hydra să ruleze încă. Închide aplicația, apoi încearcă din nou.",
+    "launch_failed_title": "Hydra nu s-a deschis",
+    "launch_failed_body": "Windows sau antivirusul a împiedicat deschiderea aplicației Hydra. Încearcă din nou și permite-i să ruleze.",
+    "unknown_title": "A apărut o problemă",
+    "unknown_body": "Instalarea nu a putut continua. Încearcă din nou. Dacă problema persistă, detaliile de mai jos te ajută să o raportezi."
+  }
+}

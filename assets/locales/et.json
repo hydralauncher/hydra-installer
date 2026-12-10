@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Peame alla laadima mõned lisakomponendid, et kõik sujuvalt töötaks.",
+    "install_hydra": "Installi Hydra",
+    "delete_previous_installation": "Kustuta varasemate installide andmed",
+    "downloading_title": "Hydra allalaadimine",
+    "installing_title": "Hydra installimine",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "Kõik on valmis",
+    "done_message": "Hydra on installitud. Leiad selle töölaualt.",
+    "open_hydra": "Ava Hydra",
+    "try_again": "Proovi uuesti",
+    "install_anyway": "Installi siiski"
+  },
+  "uninstall": {
+    "confirm": "Kas soovid Hydra desinstallida? Sinu kogu, salvestused ja seaded jäävad sellesse arvutisse.",
+    "done": "Hydra on desinstallitud.",
+    "in_use": "Hydra on endiselt avatud. Sulge see ja proovi uuesti.",
+    "failed": "Hydra desinstallimine ei õnnestunud täielikult."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra töötab endiselt",
+    "hydra_running_body": "Sulge Hydra, et eelmise installi andmed saaks eemaldada, ja proovi siis uuesti.",
+    "cleanup_failed_title": "Varasemaid andmeid ei saanud eemaldada",
+    "cleanup_failed_body": "AppData kaustas olevat Hydra kausta ei saanud prügikasti teisaldada. See jäeti puutumata.",
+    "offline_title": "Internetiühendus puudub",
+    "offline_body": "Hydra serveritega ei saadud ühendust. Kontrolli ühendust ja proovi uuesti.",
+    "unreachable_title": "Hydra serveritega ei saa ühendust",
+    "unreachable_body": "Ühendus aegus. Kontrolli ühendust või tulemüüri ja proovi siis uuesti.",
+    "server_error_title": "Hydra serverites tekkis probleem",
+    "server_error_body": "Allalaadimisteenus tagastas vea. Oota mõni minut ja proovi uuesti.",
+    "bad_release_title": "Uusimat versiooni ei leitud",
+    "bad_release_body": "Hydra saadud versiooniteave oli puudulik. Tavaliselt laheneb see mõne minutiga iseenesest.",
+    "verify_failed_title": "Allalaadimine ei läbinud kontrolli",
+    "verify_failed_body": "Hydra failid ei vastanud oma allkirjale, seega midagi ei installitud. Proovi mõne minuti pärast uuesti.",
+    "interrupted_title": "Allalaadimine katkes",
+    "interrupted_body": "Ühendus katkes, kui alla oli laaditud {{progress}}. Uuesti proovides algab allalaadimine otsast peale.",
+    "disk_full_title": "Kettaruumi pole piisavalt",
+    "disk_full_body": "Vabasta Windowsi draivil ruumi ja proovi siis uuesti.",
+    "file_error_title": "Hydra faile ei saanud salvestada",
+    "file_error_body": "Windows blokeeris Hydra failide kirjutamise. Kontrolli oma viirusetõrjet ja proovi siis uuesti.",
+    "install_failed_title": "Hydra installimine ebaõnnestus",
+    "install_failed_body": "Hydra võib olla endiselt avatud. Sulge see ja proovi uuesti.",
+    "launch_failed_title": "Hydra ei avanenud",
+    "launch_failed_body": "Windows või sinu viirusetõrje takistas Hydra käivitamist. Proovi uuesti ja luba selle käivitamine.",
+    "unknown_title": "Midagi läks valesti",
+    "unknown_body": "Installimist ei saanud jätkata. Proovi uuesti. Kui see kordub, aitavad allolevad üksikasjad probleemist teatamisel."
+  }
+}

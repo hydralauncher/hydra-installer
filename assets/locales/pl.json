@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Musimy pobrać kilka dodatkowych składników, aby wszystko działało bez problemów.",
+    "install_hydra": "Zainstaluj Hydrę",
+    "delete_previous_installation": "Usuń zawartość poprzednich instalacji",
+    "downloading_title": "Pobieranie Hydry",
+    "installing_title": "Instalowanie Hydry",
+    "progress": "{{downloaded}} z {{total}}",
+    "done_title": "Gotowe",
+    "done_message": "Hydra jest zainstalowana. Znajdziesz ją na pulpicie.",
+    "open_hydra": "Otwórz Hydrę",
+    "try_again": "Spróbuj ponownie",
+    "install_anyway": "Zainstaluj mimo to"
+  },
+  "uninstall": {
+    "confirm": "Odinstalować Hydrę? Biblioteka, zapisy i ustawienia pozostaną na tym komputerze.",
+    "done": "Hydra została odinstalowana.",
+    "in_use": "Hydra jest nadal otwarta. Zamknij ją i spróbuj ponownie.",
+    "failed": "Nie udało się całkowicie odinstalować Hydry."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra nadal działa",
+    "hydra_running_body": "Zamknij Hydrę, aby można było usunąć dane poprzedniej instalacji, i spróbuj ponownie.",
+    "cleanup_failed_title": "Nie usunięto poprzednich danych",
+    "cleanup_failed_body": "Nie udało się przenieść folderu Hydra z AppData do Kosza. Pozostał nienaruszony.",
+    "offline_title": "Brak połączenia z internetem",
+    "offline_body": "Nie można połączyć się z serwerami Hydry. Sprawdź połączenie i spróbuj ponownie.",
+    "unreachable_title": "Serwery Hydry nie odpowiadają",
+    "unreachable_body": "Upłynął limit czasu połączenia. Sprawdź połączenie lub zaporę sieciową i spróbuj ponownie.",
+    "server_error_title": "Problem z serwerami Hydry",
+    "server_error_body": "Usługa pobierania zwróciła błąd. Odczekaj kilka minut i spróbuj ponownie.",
+    "bad_release_title": "Nie znaleziono najnowszej wersji",
+    "bad_release_body": "Otrzymane informacje o wersji są niekompletne. Zwykle problem rozwiązuje się sam w ciągu kilku minut.",
+    "verify_failed_title": "Weryfikacja nie powiodła się",
+    "verify_failed_body": "Pliki Hydry nie zgadzają się z podpisem, więc niczego nie zainstalowano. Spróbuj ponownie za kilka minut.",
+    "interrupted_title": "Pobieranie przerwane",
+    "interrupted_body": "Połączenie zostało przerwane przy {{progress}}. Przy ponownej próbie pobieranie zacznie się od nowa.",
+    "disk_full_title": "Za mało miejsca na dysku",
+    "disk_full_body": "Zwolnij miejsce na dysku z systemem Windows i spróbuj ponownie.",
+    "file_error_title": "Nie można zapisać plików Hydry",
+    "file_error_body": "System Windows zablokował zapisywanie plików Hydry. Sprawdź program antywirusowy i spróbuj ponownie.",
+    "install_failed_title": "Nie udało się zainstalować Hydry",
+    "install_failed_body": "Hydra może być nadal otwarta. Zamknij ją i spróbuj ponownie.",
+    "launch_failed_title": "Hydra się nie otworzyła",
+    "launch_failed_body": "System Windows lub program antywirusowy nie pozwolił uruchomić Hydry. Spróbuj ponownie i zezwól na jej uruchomienie.",
+    "unknown_title": "Coś poszło nie tak",
+    "unknown_body": "Nie można kontynuować instalacji. Spróbuj ponownie. Jeśli problem będzie się powtarzał, poniższe szczegóły pomogą go zgłosić."
+  }
+}

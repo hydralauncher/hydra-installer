@@ -1,7 +1,7 @@
 //! Compiles the Windows resources (icon, manifest, version information) from
 //! the templates in `assets/`, stamped with the package version so the
 //! executable's file details always match `Cargo.toml`, and embeds every
-//! translation in hydra-locales' `installer/` folder.
+//! translation in `assets/locales`.
 use std::{
     collections::BTreeSet,
     env,
@@ -35,19 +35,12 @@ fn keys(strings: &serde_json::Value) -> BTreeSet<String> {
     keys
 }
 
-/// Writes `LANGUAGES` to `languages.rs` in `out`: one entry per file in the
-/// hydra-locales `installer/` folder, English first, then by code. Adding a
-/// language there adds it here. Every file must have every key in `en.json`.
-fn languages(locales: &Path, out: &Path) {
-    let folder = locales.join("installer");
+/// Writes `LANGUAGES` to `languages.rs` in `out`: one entry per file in
+/// `folder`, English first, then by code. Adding a file adds a language.
+/// Every file must have every key in `en.json`.
+fn languages(folder: &Path, out: &Path) {
     println!("cargo:rerun-if-changed={}", folder.display());
-    let entries = fs::read_dir(&folder).unwrap_or_else(|e| {
-        panic!(
-            "{}: {e}. The translations are the hydra-locales submodule: \
-             run `git submodule update --init`.",
-            folder.display()
-        )
-    });
+    let entries = fs::read_dir(folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
     let mut codes: Vec<String> = entries
         .map(|entry| entry.expect("translation folder entry").file_name())
         .filter_map(|name| Some(name.to_str()?.strip_suffix(".json")?.to_string()))

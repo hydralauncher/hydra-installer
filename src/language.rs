@@ -1,6 +1,5 @@
-//! The installer's translations: hydra-locales' `installer/` folder, the
-//! `assets/locales` submodule. build.rs embeds every file there, so a language
-//! added to hydra-locales needs no change here.
+//! The installer's translations, one file per language in `assets/locales`.
+//! build.rs embeds every file there, so adding a language needs no code.
 use crate::{model::Kind, platform};
 use windows::{
     core::PCWSTR,
@@ -11,7 +10,7 @@ use windows::{
 
 /// One embedded translation file.
 pub struct Language {
-    /// Its hydra-locales code, such as `fr` or `pt-BR`.
+    /// Its file name, such as `fr` or `pt-BR`.
     pub code: &'static str,
     json: &'static str,
 }

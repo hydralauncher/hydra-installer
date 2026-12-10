@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Her şeyin sorunsuz çalışması için birkaç ek bileşen indirmemiz gerekiyor.",
+    "install_hydra": "Hydra'yı yükle",
+    "delete_previous_installation": "Önceki kurulumlardan kalan içeriği sil",
+    "downloading_title": "Hydra indiriliyor",
+    "installing_title": "Hydra yükleniyor",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "Her şey hazır",
+    "done_message": "Hydra yüklendi. Masaüstünüzde bulabilirsiniz.",
+    "open_hydra": "Hydra'yı aç",
+    "try_again": "Tekrar dene",
+    "install_anyway": "Yine de yükle"
+  },
+  "uninstall": {
+    "confirm": "Hydra kaldırılsın mı? Kütüphaneniz, kayıtlarınız ve ayarlarınız bu bilgisayarda kalır.",
+    "done": "Hydra kaldırıldı.",
+    "in_use": "Hydra hâlâ açık. Kapatıp tekrar deneyin.",
+    "failed": "Hydra tamamen kaldırılamadı."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra hâlâ çalışıyor",
+    "hydra_running_body": "Önceki kurulumun verilerinin kaldırılabilmesi için Hydra'yı kapatın, ardından tekrar deneyin.",
+    "cleanup_failed_title": "Önceki veriler kaldırılamadı",
+    "cleanup_failed_body": "AppData'daki Hydra klasörü Geri Dönüşüm Kutusu'na taşınamadı. Klasöre dokunulmadı.",
+    "offline_title": "İnternet bağlantısı yok",
+    "offline_body": "Hydra sunucularına ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+    "unreachable_title": "Hydra sunucularına ulaşılamıyor",
+    "unreachable_body": "Bağlantı zaman aşımına uğradı. Bağlantınızı veya güvenlik duvarınızı kontrol edip tekrar deneyin.",
+    "server_error_title": "Hydra sunucularında sorun oluştu",
+    "server_error_body": "İndirme hizmeti bir hata döndürdü. Birkaç dakika bekleyip tekrar deneyin.",
+    "bad_release_title": "En son sürüm bulunamadı",
+    "bad_release_body": "Hydra'nın aldığı sürüm bilgileri eksikti. Bu sorun genellikle birkaç dakika içinde kendiliğinden düzelir.",
+    "verify_failed_title": "İndirme doğrulanamadı",
+    "verify_failed_body": "Hydra dosyaları imzalarıyla eşleşmedi, bu nedenle hiçbir şey yüklenmedi. Birkaç dakika sonra tekrar deneyin.",
+    "interrupted_title": "İndirme yarıda kesildi",
+    "interrupted_body": "Bağlantı {{progress}} noktasında koptu. Tekrar denediğinizde indirme baştan başlar.",
+    "disk_full_title": "Yeterli disk alanı yok",
+    "disk_full_body": "Windows sürücünüzde yer açın, ardından tekrar deneyin.",
+    "file_error_title": "Hydra dosyaları kaydedilemedi",
+    "file_error_body": "Windows, Hydra dosyalarının yazılmasını engelledi. Virüsten koruma yazılımınızı kontrol edip tekrar deneyin.",
+    "install_failed_title": "Hydra yüklenemedi",
+    "install_failed_body": "Hydra hâlâ açık olabilir. Kapatıp tekrar deneyin.",
+    "launch_failed_title": "Hydra açılmadı",
+    "launch_failed_body": "Windows veya virüsten koruma yazılımınız Hydra'nın açılmasını engelledi. Tekrar deneyin ve çalışmasına izin verin.",
+    "unknown_title": "Bir şeyler ters gitti",
+    "unknown_body": "Kurulum devam edemedi. Tekrar deneyin. Sorun devam ederse, aşağıdaki ayrıntılar sorunu bildirirken yardımcı olur."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "我们需要下载一些额外的组件，以确保一切顺利运行。",
+    "install_hydra": "安装 Hydra",
+    "delete_previous_installation": "删除以前安装的数据",
+    "downloading_title": "正在下载 Hydra",
+    "installing_title": "正在安装 Hydra",
+    "progress": "{{downloaded}} / {{total}}",
+    "done_title": "安装完成",
+    "done_message": "Hydra 已安装，可以在桌面上找到它。",
+    "open_hydra": "打开 Hydra",
+    "try_again": "重试",
+    "install_anyway": "仍要安装"
+  },
+  "uninstall": {
+    "confirm": "确定要卸载 Hydra 吗？游戏库、存档和设置将保留在这台电脑上。",
+    "done": "Hydra 已卸载。",
+    "in_use": "Hydra 仍处于打开状态。请先关闭 Hydra，然后重试。",
+    "failed": "无法完全卸载 Hydra。"
+  },
+  "errors": {
+    "hydra_running_title": "Hydra 仍在运行",
+    "hydra_running_body": "请关闭 Hydra 以便删除以前安装的数据，然后重试。",
+    "cleanup_failed_title": "无法删除以前的数据",
+    "cleanup_failed_body": "无法将 AppData 中的 Hydra 文件夹移到回收站。该文件夹未做任何更改。",
+    "offline_title": "未连接到互联网",
+    "offline_body": "无法连接到 Hydra 服务器。请检查网络连接，然后重试。",
+    "unreachable_title": "无法连接到 Hydra 服务器",
+    "unreachable_body": "连接超时。请检查网络连接或防火墙，然后重试。",
+    "server_error_title": "Hydra 服务器出现问题",
+    "server_error_body": "下载服务返回了错误。请等待几分钟，然后重试。",
+    "bad_release_title": "找不到最新版本",
+    "bad_release_body": "Hydra 收到的版本信息不完整。此问题通常会在几分钟内自行解决。",
+    "verify_failed_title": "下载文件校验失败",
+    "verify_failed_body": "Hydra 的文件与签名不匹配，因此未安装任何内容。请几分钟后重试。",
+    "interrupted_title": "下载已中断",
+    "interrupted_body": "连接在 {{progress}} 时中断。重试时，下载将从头开始。",
+    "disk_full_title": "磁盘空间不足",
+    "disk_full_body": "请释放 Windows 所在驱动器上的空间，然后重试。",
+    "file_error_title": "无法保存 Hydra 的文件",
+    "file_error_body": "Windows 阻止了 Hydra 文件的写入。请检查防病毒软件，然后重试。",
+    "install_failed_title": "无法安装 Hydra",
+    "install_failed_body": "Hydra 可能仍处于打开状态。请先关闭 Hydra，然后重试。",
+    "launch_failed_title": "Hydra 未能启动",
+    "launch_failed_body": "Windows 或防病毒软件阻止了 Hydra 启动。请重试，并允许 Hydra 运行。",
+    "unknown_title": "出现问题",
+    "unknown_body": "安装无法继续。请重试。如果问题反复出现，报告时附上下方的详细信息会有所帮助。"
+  }
+}

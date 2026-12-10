@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "We moeten een paar extra onderdelen downloaden zodat alles soepel werkt.",
+    "install_hydra": "Hydra installeren",
+    "delete_previous_installation": "Inhoud van eerdere installaties verwijderen",
+    "downloading_title": "Hydra wordt gedownload",
+    "installing_title": "Hydra wordt geïnstalleerd",
+    "progress": "{{downloaded}} van {{total}}",
+    "done_title": "Alles klaar",
+    "done_message": "Hydra is geïnstalleerd. Je vindt het op je bureaublad.",
+    "open_hydra": "Hydra openen",
+    "try_again": "Opnieuw proberen",
+    "install_anyway": "Toch installeren"
+  },
+  "uninstall": {
+    "confirm": "Hydra verwijderen? Je bibliotheek, opgeslagen spellen en instellingen blijven op deze pc staan.",
+    "done": "Hydra is verwijderd.",
+    "in_use": "Hydra is nog geopend. Sluit het en probeer het opnieuw.",
+    "failed": "Hydra kon niet volledig worden verwijderd."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra is nog actief",
+    "hydra_running_body": "Sluit Hydra zodat de gegevens van de vorige installatie kunnen worden verwijderd en probeer het opnieuw.",
+    "cleanup_failed_title": "Oude gegevens niet verwijderd",
+    "cleanup_failed_body": "De Hydra-map in AppData kon niet naar de Prullenbak worden verplaatst. Er is niets aan veranderd.",
+    "offline_title": "Geen verbinding met internet",
+    "offline_body": "De servers van Hydra zijn niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
+    "unreachable_title": "Servers van Hydra niet bereikbaar",
+    "unreachable_body": "Er is een time-out opgetreden. Controleer je verbinding of firewall en probeer het opnieuw.",
+    "server_error_title": "Probleem met de servers van Hydra",
+    "server_error_body": "De downloadservice gaf een fout terug. Wacht een paar minuten en probeer het opnieuw.",
+    "bad_release_title": "Kan de nieuwste versie niet vinden",
+    "bad_release_body": "De versie-informatie die Hydra ontving was onvolledig. Dit lost zich meestal binnen een paar minuten vanzelf op.",
+    "verify_failed_title": "Verificatie van de download mislukt",
+    "verify_failed_body": "De bestanden van Hydra kwamen niet overeen met hun handtekening, dus er is niets geïnstalleerd. Probeer het over een paar minuten opnieuw.",
+    "interrupted_title": "Download onderbroken",
+    "interrupted_body": "De verbinding werd verbroken bij {{progress}}. De download begint opnieuw als je het nog eens probeert.",
+    "disk_full_title": "Onvoldoende schijfruimte",
+    "disk_full_body": "Maak ruimte vrij op je Windows-station en probeer het opnieuw.",
+    "file_error_title": "Opslaan van bestanden mislukt",
+    "file_error_body": "Windows heeft het schrijven van de bestanden van Hydra geblokkeerd. Controleer je antivirusprogramma en probeer het opnieuw.",
+    "install_failed_title": "Kan Hydra niet installeren",
+    "install_failed_body": "Hydra is mogelijk nog geopend. Sluit het en probeer het opnieuw.",
+    "launch_failed_title": "Hydra kon niet worden geopend",
+    "launch_failed_body": "Windows of je antivirusprogramma heeft voorkomen dat Hydra werd geopend. Probeer het opnieuw en sta toe dat het wordt uitgevoerd.",
+    "unknown_title": "Er is iets misgegaan",
+    "unknown_body": "De installatie kon niet doorgaan. Probeer het opnieuw. Blijft het gebeuren, dan helpen de details hieronder bij het melden."
+  }
+}

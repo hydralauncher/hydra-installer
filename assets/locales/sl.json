@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Prenesti moramo nekaj dodatnih komponent, da bo vse delovalo brez težav.",
+    "install_hydra": "Namesti program Hydra",
+    "delete_previous_installation": "Izbriši vsebino prejšnjih namestitev",
+    "downloading_title": "Hydra se prenaša",
+    "installing_title": "Hydra se namešča",
+    "progress": "{{downloaded}} od {{total}}",
+    "done_title": "Končano",
+    "done_message": "Hydra je nameščena. Bližnjico najdete na namizju.",
+    "open_hydra": "Odpri program Hydra",
+    "try_again": "Poskusi znova",
+    "install_anyway": "Vseeno namesti"
+  },
+  "uninstall": {
+    "confirm": "Ali želite odstraniti program Hydra? Knjižnica, shranjene igre in nastavitve ostanejo v tem računalniku.",
+    "done": "Program Hydra je bil odstranjen.",
+    "in_use": "Hydra je še vedno odprta. Zaprite jo in poskusite znova.",
+    "failed": "Programa Hydra ni bilo mogoče v celoti odstraniti."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra se še vedno izvaja",
+    "hydra_running_body": "Zaprite program Hydra, da bo mogoče odstraniti podatke prejšnje namestitve, nato poskusite znova.",
+    "cleanup_failed_title": "Odstranitev podatkov ni uspela",
+    "cleanup_failed_body": "Mape Hydra v AppData ni bilo mogoče premakniti v Koš. Ostala je nespremenjena.",
+    "offline_title": "Ni internetne povezave",
+    "offline_body": "Strežniki Hydra niso dosegljivi. Preverite povezavo in poskusite znova.",
+    "unreachable_title": "Strežniki Hydra se ne odzivajo",
+    "unreachable_body": "Časovna omejitev povezave je potekla. Preverite povezavo ali požarni zid in poskusite znova.",
+    "server_error_title": "Težava na strežnikih Hydra",
+    "server_error_body": "Storitev za prenos je vrnila napako. Počakajte nekaj minut in poskusite znova.",
+    "bad_release_title": "Različice ni bilo mogoče najti",
+    "bad_release_body": "Prejeti podatki o najnovejši različici so nepopolni. Težava se običajno odpravi sama v nekaj minutah.",
+    "verify_failed_title": "Prenos ni prestal preverjanja",
+    "verify_failed_body": "Datoteke programa Hydra se ne ujemajo s podpisom, zato ni bilo nič nameščeno. Poskusite znova čez nekaj minut.",
+    "interrupted_title": "Prenos je bil prekinjen",
+    "interrupted_body": "Povezava se je prekinila pri {{progress}}. Ob ponovnem poskusu se prenos začne od začetka.",
+    "disk_full_title": "Na disku ni dovolj prostora",
+    "disk_full_body": "Sprostite prostor na pogonu s sistemom Windows in poskusite znova.",
+    "file_error_title": "Shranjevanje datotek ni uspelo",
+    "file_error_body": "Sistem Windows je preprečil zapisovanje datotek programa Hydra. Preverite protivirusni program in poskusite znova.",
+    "install_failed_title": "Namestitev ni uspela",
+    "install_failed_body": "Hydra je morda še vedno odprta. Zaprite jo in poskusite znova.",
+    "launch_failed_title": "Hydra se ni odprla",
+    "launch_failed_body": "Sistem Windows ali protivirusni program je preprečil zagon programa Hydra. Poskusite znova in dovolite zagon.",
+    "unknown_title": "Prišlo je do napake",
+    "unknown_body": "Namestitve ni bilo mogoče nadaljevati. Poskusite znova. Če se težava ponavlja, vam bodo spodnje podrobnosti pomagale pri prijavi napake."
+  }
+}

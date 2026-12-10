@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "برای اینکه همه‌چیز بدون مشکل اجرا شود، باید چند مؤلفه اضافی را دانلود کنیم.",
+    "install_hydra": "نصب Hydra",
+    "delete_previous_installation": "حذف محتوای نصب‌های قبلی",
+    "downloading_title": "در حال دانلود Hydra",
+    "installing_title": "در حال نصب Hydra",
+    "progress": "{{downloaded}} از {{total}}",
+    "done_title": "همه‌چیز آماده است",
+    "done_message": "Hydra نصب شد. آن را روی دسکتاپ خود پیدا می‌کنید.",
+    "open_hydra": "باز کردن Hydra",
+    "try_again": "تلاش دوباره",
+    "install_anyway": "به هر حال نصب شود"
+  },
+  "uninstall": {
+    "confirm": "Hydra حذف نصب شود؟ کتابخانه، ذخیره‌ها و تنظیمات شما روی این رایانه باقی می‌مانند.",
+    "done": "Hydra حذف نصب شد.",
+    "in_use": "Hydra هنوز باز است. آن را ببندید و دوباره تلاش کنید.",
+    "failed": "حذف نصب کامل Hydra ممکن نشد."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra هنوز در حال اجراست",
+    "hydra_running_body": "Hydra را ببندید تا داده‌های نصب قبلی حذف شوند، سپس دوباره تلاش کنید.",
+    "cleanup_failed_title": "حذف داده‌های قبلی ممکن نشد",
+    "cleanup_failed_body": "انتقال پوشه Hydra در AppData به سطل بازیافت ممکن نشد. این پوشه دست‌نخورده باقی ماند.",
+    "offline_title": "اتصال به اینترنت برقرار نیست",
+    "offline_body": "دسترسی به سرورهای Hydra ممکن نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+    "unreachable_title": "دسترسی به سرورهای Hydra ممکن نیست",
+    "unreachable_body": "مهلت اتصال به پایان رسید. اتصال یا دیوار آتش خود را بررسی کنید و دوباره تلاش کنید.",
+    "server_error_title": "سرورهای Hydra با مشکل مواجه شدند",
+    "server_error_body": "سرویس دانلود خطا برگرداند. چند دقیقه صبر کنید و دوباره تلاش کنید.",
+    "bad_release_title": "آخرین نسخه پیدا نشد",
+    "bad_release_body": "اطلاعات نسخه‌ای که Hydra دریافت کرد ناقص بود. این مشکل معمولاً ظرف چند دقیقه خودبه‌خود برطرف می‌شود.",
+    "verify_failed_title": "دانلود تأیید نشد",
+    "verify_failed_body": "فایل‌های Hydra با امضای خود مطابقت نداشتند، بنابراین چیزی نصب نشد. چند دقیقه دیگر دوباره تلاش کنید.",
+    "interrupted_title": "دانلود قطع شد",
+    "interrupted_body": "اتصال در {{progress}} قطع شد. با تلاش دوباره، دانلود از ابتدا شروع می‌شود.",
+    "disk_full_title": "فضای دیسک کافی نیست",
+    "disk_full_body": "در درایو Windows فضا آزاد کنید، سپس دوباره تلاش کنید.",
+    "file_error_title": "ذخیره فایل‌های Hydra ممکن نشد",
+    "file_error_body": "Windows از نوشتن فایل‌های Hydra جلوگیری کرد. آنتی‌ویروس خود را بررسی کنید و دوباره تلاش کنید.",
+    "install_failed_title": "نصب Hydra ممکن نشد",
+    "install_failed_body": "ممکن است Hydra هنوز باز باشد. آن را ببندید و دوباره تلاش کنید.",
+    "launch_failed_title": "Hydra باز نشد",
+    "launch_failed_body": "Windows یا آنتی‌ویروس شما مانع باز شدن Hydra شد. دوباره تلاش کنید و اجازه اجرای آن را بدهید.",
+    "unknown_title": "مشکلی پیش آمد",
+    "unknown_body": "ادامه نصب ممکن نشد. دوباره تلاش کنید. اگر این مشکل تکرار شد، جزئیات زیر برای گزارش آن مفید است."
+  }
+}

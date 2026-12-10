@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Vi skal downloade nogle få ekstra komponenter, så alt kører problemfrit.",
+    "install_hydra": "Installér Hydra",
+    "delete_previous_installation": "Slet indhold fra tidligere installationer",
+    "downloading_title": "Downloader Hydra",
+    "installing_title": "Installerer Hydra",
+    "progress": "{{downloaded}} af {{total}}",
+    "done_title": "Alt er klar",
+    "done_message": "Hydra er installeret. Du finder en genvej på skrivebordet.",
+    "open_hydra": "Åbn Hydra",
+    "try_again": "Prøv igen",
+    "install_anyway": "Installér alligevel"
+  },
+  "uninstall": {
+    "confirm": "Vil du afinstallere Hydra? Dit bibliotek, dine gemte spil og indstillinger bliver på denne pc.",
+    "done": "Hydra er blevet afinstalleret.",
+    "in_use": "Hydra er stadig åbent. Luk programmet, og prøv igen.",
+    "failed": "Hydra kunne ikke afinstalleres helt."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra kører stadig",
+    "hydra_running_body": "Luk Hydra, så data fra den tidligere installation kan fjernes, og prøv derefter igen.",
+    "cleanup_failed_title": "Kunne ikke fjerne tidligere data",
+    "cleanup_failed_body": "Hydra-mappen i AppData kunne ikke flyttes til papirkurven. Den er ikke blevet ændret.",
+    "offline_title": "Ingen internetforbindelse",
+    "offline_body": "Hydras servere kunne ikke nås. Kontroller forbindelsen, og prøv igen.",
+    "unreachable_title": "Hydras servere kan ikke nås",
+    "unreachable_body": "Forbindelsen fik timeout. Kontroller forbindelsen eller din firewall, og prøv igen.",
+    "server_error_title": "Problem med Hydras servere",
+    "server_error_body": "Downloadtjenesten returnerede en fejl. Vent et par minutter, og prøv igen.",
+    "bad_release_title": "Kunne ikke finde den nyeste version",
+    "bad_release_body": "De versionsoplysninger, Hydra modtog, var ufuldstændige. Det løser sig som regel af sig selv inden for få minutter.",
+    "verify_failed_title": "Downloaden kunne ikke verificeres",
+    "verify_failed_body": "Hydras filer matchede ikke deres signatur, så intet blev installeret. Prøv igen om et par minutter.",
+    "interrupted_title": "Download afbrudt",
+    "interrupted_body": "Forbindelsen blev afbrudt ved {{progress}}. Downloaden starter forfra, når du prøver igen.",
+    "disk_full_title": "Ikke nok diskplads",
+    "disk_full_body": "Frigør plads på Windows-drevet, og prøv igen.",
+    "file_error_title": "Kunne ikke gemme Hydras filer",
+    "file_error_body": "Windows blokerede skrivningen af Hydras filer. Kontroller dit antivirusprogram, og prøv igen.",
+    "install_failed_title": "Kunne ikke installere Hydra",
+    "install_failed_body": "Hydra er muligvis stadig åbent. Luk programmet, og prøv igen.",
+    "launch_failed_title": "Hydra kunne ikke åbnes",
+    "launch_failed_body": "Windows eller dit antivirusprogram forhindrede Hydra i at starte. Prøv igen, og tillad programmet at køre.",
+    "unknown_title": "Noget gik galt",
+    "unknown_body": "Installationen kunne ikke fortsætte. Prøv igen. Hvis problemet fortsætter, kan oplysningerne nedenfor hjælpe, når du rapporterer det."
+  }
+}

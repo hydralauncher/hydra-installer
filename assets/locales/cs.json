@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Potřebujeme stáhnout několik dalších součástí, aby vše fungovalo bez problémů.",
+    "install_hydra": "Instalovat Hydru",
+    "delete_previous_installation": "Odstranit obsah předchozích instalací",
+    "downloading_title": "Stahování Hydry",
+    "installing_title": "Instalace Hydry",
+    "progress": "{{downloaded}} z {{total}}",
+    "done_title": "Hotovo",
+    "done_message": "Hydra je nainstalovaná. Najdete ji na ploše.",
+    "open_hydra": "Otevřít Hydru",
+    "try_again": "Zkusit znovu",
+    "install_anyway": "Přesto nainstalovat"
+  },
+  "uninstall": {
+    "confirm": "Odinstalovat Hydru? Knihovna, uložené pozice a nastavení zůstanou v tomto počítači.",
+    "done": "Hydra byla odinstalována.",
+    "in_use": "Hydra je stále otevřená. Zavřete ji a zkuste to znovu.",
+    "failed": "Hydru se nepodařilo úplně odinstalovat."
+  },
+  "errors": {
+    "hydra_running_title": "Hydra je stále spuštěná",
+    "hydra_running_body": "Zavřete Hydru, aby bylo možné odstranit data předchozí instalace, a zkuste to znovu.",
+    "cleanup_failed_title": "Stará data se nepodařilo odstranit",
+    "cleanup_failed_body": "Složku Hydra v AppData se nepodařilo přesunout do Koše. Zůstala beze změny.",
+    "offline_title": "Žádné připojení k internetu",
+    "offline_body": "Servery Hydry nejsou dostupné. Zkontrolujte připojení a zkuste to znovu.",
+    "unreachable_title": "Servery Hydry neodpovídají",
+    "unreachable_body": "Vypršel časový limit připojení. Zkontrolujte připojení nebo bránu firewall a zkuste to znovu.",
+    "server_error_title": "Na serverech Hydry došlo k chybě",
+    "server_error_body": "Služba stahování vrátila chybu. Počkejte několik minut a zkuste to znovu.",
+    "bad_release_title": "Nejnovější verze nebyla nalezena",
+    "bad_release_body": "Přijaté informace o verzi byly neúplné. Obvykle se to během několika minut vyřeší samo.",
+    "verify_failed_title": "Stažená data neprošla ověřením",
+    "verify_failed_body": "Soubory Hydry neodpovídají svému podpisu, proto se nic nenainstalovalo. Zkuste to znovu za několik minut.",
+    "interrupted_title": "Stahování bylo přerušeno",
+    "interrupted_body": "Připojení se přerušilo při {{progress}}. Při dalším pokusu začne stahování od začátku.",
+    "disk_full_title": "Nedostatek místa na disku",
+    "disk_full_body": "Uvolněte místo na disku se systémem Windows a zkuste to znovu.",
+    "file_error_title": "Soubory Hydry se nepodařilo uložit",
+    "file_error_body": "Systém Windows zablokoval zápis souborů Hydry. Zkontrolujte antivirový program a zkuste to znovu.",
+    "install_failed_title": "Hydru se nepodařilo nainstalovat",
+    "install_failed_body": "Hydra je možná stále otevřená. Zavřete ji a zkuste to znovu.",
+    "launch_failed_title": "Hydra se neotevřela",
+    "launch_failed_body": "Systém Windows nebo antivirový program zabránil spuštění Hydry. Zkuste to znovu a spuštění povolte.",
+    "unknown_title": "Něco se pokazilo",
+    "unknown_body": "Instalace nemohla pokračovat. Zkuste to znovu. Pokud se problém opakuje, podrobnosti níže vám pomohou při jeho nahlášení."
+  }
+}

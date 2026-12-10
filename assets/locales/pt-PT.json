@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Precisamos de transferir alguns componentes adicionais para garantir que tudo funciona corretamente.",
+    "install_hydra": "Instalar o Hydra",
+    "delete_previous_installation": "Eliminar conteúdo de instalações anteriores",
+    "downloading_title": "A transferir o Hydra",
+    "installing_title": "A instalar o Hydra",
+    "progress": "{{downloaded}} de {{total}}",
+    "done_title": "Tudo pronto",
+    "done_message": "O Hydra está instalado. Vais encontrá-lo no ambiente de trabalho.",
+    "open_hydra": "Abrir o Hydra",
+    "try_again": "Tentar novamente",
+    "install_anyway": "Instalar na mesma"
+  },
+  "uninstall": {
+    "confirm": "Desinstalar o Hydra? A tua biblioteca, as tuas gravações e as tuas definições ficam neste PC.",
+    "done": "O Hydra foi desinstalado.",
+    "in_use": "O Hydra ainda está aberto. Fecha-o e tenta novamente.",
+    "failed": "Não foi possível desinstalar completamente o Hydra."
+  },
+  "errors": {
+    "hydra_running_title": "O Hydra ainda está em execução",
+    "hydra_running_body": "Fecha o Hydra para que os dados da instalação anterior possam ser removidos e tenta novamente.",
+    "cleanup_failed_title": "Erro ao remover os dados anteriores",
+    "cleanup_failed_body": "Não foi possível mover a pasta do Hydra em AppData para a Reciclagem. A pasta ficou intacta.",
+    "offline_title": "Sem ligação à internet",
+    "offline_body": "Não foi possível contactar os servidores do Hydra. Verifica a tua ligação e tenta novamente.",
+    "unreachable_title": "Servidores do Hydra inacessíveis",
+    "unreachable_body": "A ligação expirou. Verifica a tua ligação ou a firewall e tenta novamente.",
+    "server_error_title": "Erro nos servidores do Hydra",
+    "server_error_body": "O serviço de transferências devolveu um erro. Aguarda alguns minutos e tenta novamente.",
+    "bad_release_title": "Última versão não encontrada",
+    "bad_release_body": "As informações da versão recebidas pelo Hydra estavam incompletas. Normalmente, isto resolve-se sozinho em poucos minutos.",
+    "verify_failed_title": "Erro ao verificar a transferência",
+    "verify_failed_body": "Os ficheiros do Hydra não correspondem à respetiva assinatura, por isso nada foi instalado. Tenta novamente daqui a alguns minutos.",
+    "interrupted_title": "Transferência interrompida",
+    "interrupted_body": "A ligação caiu aos {{progress}}. A transferência recomeça do início quando tentares novamente.",
+    "disk_full_title": "Espaço em disco insuficiente",
+    "disk_full_body": "Liberta espaço na unidade do Windows e tenta novamente.",
+    "file_error_title": "Erro ao guardar os ficheiros do Hydra",
+    "file_error_body": "O Windows bloqueou a escrita dos ficheiros do Hydra. Verifica o teu antivírus e tenta novamente.",
+    "install_failed_title": "Não foi possível instalar o Hydra",
+    "install_failed_body": "O Hydra pode ainda estar aberto. Fecha-o e tenta novamente.",
+    "launch_failed_title": "O Hydra não abriu",
+    "launch_failed_body": "O Windows ou o teu antivírus impediu o Hydra de abrir. Tenta novamente e permite a execução.",
+    "unknown_title": "Algo correu mal",
+    "unknown_body": "Não foi possível continuar a instalação. Tenta novamente. Se o problema persistir, os detalhes abaixo ajudam a reportá-lo."
+  }
+}

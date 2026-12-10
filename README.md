@@ -52,14 +52,14 @@ gh attestation verify hydra-installer.exe --repo hydralauncher/hydra-installer
 
 ## Translations
 
-Want to see the installer in your language, or improve a translation? The installer's text lives in [hydra-locales](https://github.com/hydralauncher/hydra-locales), in the `installer/` folder, shared with the rest of Hydra. See [CONTRIBUTING.md](CONTRIBUTING.md#translations) for how it gets here.
+Want to see the installer in your language, or improve a translation? Each language is one file in [`assets/locales`](assets/locales). See [CONTRIBUTING.md](CONTRIBUTING.md#translations) for how they work.
 
 ## Build from source and contributing
 
-You need [Rust](https://rustup.rs) and the Visual Studio C++ Build Tools on Windows. The translations are a submodule:
+You need [Rust](https://rustup.rs) and the Visual Studio C++ Build Tools on Windows:
 
 ```powershell
-git clone --recursive https://github.com/hydralauncher/hydra-installer.git
+git clone https://github.com/hydralauncher/hydra-installer.git
 cd hydra-installer
 cargo build --release
 ```

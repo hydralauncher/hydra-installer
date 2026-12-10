@@ -1,0 +1,49 @@
+{
+  "install": {
+    "description": "Hem de baixar alguns components addicionals perquè tot funcioni correctament.",
+    "install_hydra": "Instal·la l'Hydra",
+    "delete_previous_installation": "Elimina el contingut d'instal·lacions anteriors",
+    "downloading_title": "S'està baixant l'Hydra",
+    "installing_title": "S'està instal·lant l'Hydra",
+    "progress": "{{downloaded}} de {{total}}",
+    "done_title": "Tot a punt",
+    "done_message": "L'Hydra s'ha instal·lat. La trobaràs a l'escriptori.",
+    "open_hydra": "Obre l'Hydra",
+    "try_again": "Torna-ho a provar",
+    "install_anyway": "Instal·la igualment"
+  },
+  "uninstall": {
+    "confirm": "Vols desinstal·lar l'Hydra? La biblioteca, les partides desades i la configuració es queden en aquest PC.",
+    "done": "S'ha desinstal·lat l'Hydra.",
+    "in_use": "L'Hydra encara està oberta. Tanca-la i torna-ho a provar.",
+    "failed": "No s'ha pogut desinstal·lar completament l'Hydra."
+  },
+  "errors": {
+    "hydra_running_title": "L'Hydra encara s'està executant",
+    "hydra_running_body": "Tanca l'Hydra perquè es puguin eliminar les dades de la instal·lació anterior i torna-ho a provar.",
+    "cleanup_failed_title": "No s'han pogut eliminar les dades",
+    "cleanup_failed_body": "No s'ha pogut moure la carpeta de l'Hydra d'AppData a la Paperera de reciclatge. S'ha deixat intacta.",
+    "offline_title": "Sense connexió a Internet",
+    "offline_body": "No s'ha pogut connectar amb els servidors de l'Hydra. Comprova la connexió i torna-ho a provar.",
+    "unreachable_title": "No es pot accedir als servidors",
+    "unreachable_body": "S'ha esgotat el temps d'espera de la connexió. Comprova la connexió o el tallafoc i torna-ho a provar.",
+    "server_error_title": "Error als servidors de l'Hydra",
+    "server_error_body": "El servei de baixades ha retornat un error. Espera uns minuts i torna-ho a provar.",
+    "bad_release_title": "No s'ha trobat la versió més recent",
+    "bad_release_body": "La informació de versió que ha rebut l'Hydra era incompleta. Normalment es resol tot sol en pocs minuts.",
+    "verify_failed_title": "Error en verificar la baixada",
+    "verify_failed_body": "Els fitxers de l'Hydra no coincideixen amb la seva signatura, així que no s'ha instal·lat res. Torna-ho a provar d'aquí a uns minuts.",
+    "interrupted_title": "Baixada interrompuda",
+    "interrupted_body": "La connexió s'ha tallat a {{progress}}. La baixada tornarà a començar des de zero quan ho tornis a provar.",
+    "disk_full_title": "No hi ha prou espai al disc",
+    "disk_full_body": "Allibera espai a la unitat del Windows i torna-ho a provar.",
+    "file_error_title": "No s'han pogut desar els fitxers",
+    "file_error_body": "El Windows ha bloquejat l'escriptura dels fitxers de l'Hydra. Comprova l'antivirus i torna-ho a provar.",
+    "install_failed_title": "No s'ha pogut instal·lar l'Hydra",
+    "install_failed_body": "Pot ser que l'Hydra encara estigui oberta. Tanca-la i torna-ho a provar.",
+    "launch_failed_title": "No s'ha pogut obrir l'Hydra",
+    "launch_failed_body": "El Windows o l'antivirus han impedit que l'Hydra s'obrís. Torna-ho a provar i permet que s'executi.",
+    "unknown_title": "Alguna cosa ha anat malament",
+    "unknown_body": "La instal·lació no ha pogut continuar. Torna-ho a provar. Si continua passant, els detalls de sota t'ajudaran a informar del problema."
+  }
+}
