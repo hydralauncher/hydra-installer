@@ -212,21 +212,47 @@ UI changes ship in a new executable release.
 
 ## Releasing
 
-The installer is not code-signed. Windows SmartScreen and Smart App Control judge an
-unsigned file by its own reputation, which starts from nothing for every new file, so:
+Releases are code-signed by Los Broxas with an OV certificate from SSL.com, through
+eSigner: the key stays in SSL.com's cloud, so there is no USB token. The `sign` job of
+`.github/workflows/build-native.yml` does it, with four secrets of the `release`
+environment:
+
+- `ES_USERNAME` and `ES_PASSWORD`: the SSL.com account that holds the certificate.
+- `ES_CREDENTIAL_ID`: the eSigner credential ID of the certificate.
+- `ES_TOTP_SECRET`: the secret shown beside the QR code when eSigner was set up.
+  Generating a new QR code replaces it.
+
+Together these sign anything as Los Broxas, so:
+
+- The `release` environment needs a maintainer's approval for each run and accepts
+  only `v*` tags. Approve a run only for a tag you meant to release.
+- The `sign` job only downloads, signs, verifies and uploads: no other code runs
+  where the credentials are.
+- Every action in the workflow is pinned to a commit. Move a pin only after reading
+  what changed.
+- Change the password and TOTP secret if anyone who could read them leaves.
+
+Without the secrets, or once the certificate or the eSigner subscription lapses, the
+release fails instead of shipping unsigned. Published files stay valid after the
+certificate expires, because their signatures are timestamped. A certificate lasts
+at most 458 days.
+
+Windows SmartScreen and Smart App Control trust a signed file more as its publisher
+builds reputation, so:
 
 - **Release rarely.** The installer always installs the newest Hydra Neo, so a Neo
   release never needs a new installer. Ship one only when the installer changes.
 - **Never pack the executable** (UPX or similar): packers are a known cause of false
   positives.
 
-To release, bump `version` in `Cargo.toml` and push a `v<version>` tag. Then:
+To release, bump `version` in `Cargo.toml` and push a `v<version>` tag, then approve the
+`sign` job in the Actions tab. Then:
 
-1. Check the attestation of the published file:
-   `gh attestation verify hydra-installer.exe --repo hydralauncher/hydra-installer`.
+1. Check the published file: in its Properties, Digital Signatures shows Los Broxas,
+   and `gh attestation verify hydra-installer.exe --repo hydralauncher/hydra-installer`
+   passes.
 2. Upload it to [VirusTotal](https://www.virustotal.com). For any engine that flags it,
    use that vendor's false-positive form.
-3. Submit it to Microsoft as a software developer at
+3. If Defender flags it, submit it to Microsoft as a software developer at
    <https://www.microsoft.com/wdsi/filesubmission> (free, with a Microsoft account),
-   choosing "Incorrect detection" if Defender flags it, so Defender and SmartScreen
-   learn the file sooner.
+   choosing "Incorrect detection".
