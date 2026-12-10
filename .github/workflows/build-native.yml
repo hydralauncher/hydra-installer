@@ -79,6 +79,10 @@ jobs:
           $signature = Get-AuthenticodeSignature signed/hydra-installer.exe
           if ($signature.Status -ne 'Valid') { throw "Signature is $($signature.Status): $($signature.StatusMessage)" }
           if (-not $signature.TimeStamperCertificate) { throw 'Signature has no timestamp' }
+          # The certificate's organization: anything else means the wrong credential signed.
+          if ($signature.SignerCertificate.Subject -notmatch '(^|, )O=HYDRA SOFTWARE LTDA(,|$)') {
+            throw "Unexpected signer: $($signature.SignerCertificate.Subject)"
+          }
           Write-Host "Signed by: $($signature.SignerCertificate.Subject)"
           Write-Host "Certificate expires: $($signature.SignerCertificate.NotAfter)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -119,6 +123,6 @@ jobs:
 
             **SHA-256** of `hydra-installer.exe`: `${{ steps.checksum.outputs.sha256 }}`
 
-            The file is code-signed by Los Broxas. Check that a downloaded copy was built by
-            this repository's CI:
+            The file is code-signed by HYDRA SOFTWARE LTDA. Check that a downloaded copy was built
+            by this repository's CI:
             `gh attestation verify hydra-installer.exe --repo ${{ github.repository }}`

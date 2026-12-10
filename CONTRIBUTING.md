@@ -212,17 +212,17 @@ UI changes ship in a new executable release.
 
 ## Releasing
 
-Releases are code-signed by Los Broxas with an OV certificate from SSL.com, through
-eSigner: the key stays in SSL.com's cloud, so there is no USB token. The `sign` job of
-`.github/workflows/build-native.yml` does it, with four secrets of the `release`
-environment:
+Releases are code-signed by HYDRA SOFTWARE LTDA, the name on its OV certificate from
+SSL.com, through eSigner: the key stays in SSL.com's cloud, so there is no USB token.
+The `sign` job of `.github/workflows/build-native.yml` does it, with four secrets of
+the `release` environment:
 
 - `ES_USERNAME` and `ES_PASSWORD`: the SSL.com account that holds the certificate.
 - `ES_CREDENTIAL_ID`: the eSigner credential ID of the certificate.
 - `ES_TOTP_SECRET`: the secret shown beside the QR code when eSigner was set up.
   Generating a new QR code replaces it.
 
-Together these sign anything as Los Broxas, so:
+Together these sign anything as HYDRA SOFTWARE LTDA, so:
 
 - The `release` environment needs a maintainer's approval for each run and accepts
   only `v*` tags. Approve a run only for a tag you meant to release.
@@ -235,7 +235,7 @@ Together these sign anything as Los Broxas, so:
 Without the secrets, or once the certificate or the eSigner subscription lapses, the
 release fails instead of shipping unsigned. Published files stay valid after the
 certificate expires, because their signatures are timestamped. A certificate lasts
-at most 458 days.
+at most 458 days; the current one expires on 9 December 2027.
 
 Windows SmartScreen and Smart App Control trust a signed file more as its publisher
 builds reputation, so:
@@ -248,7 +248,7 @@ builds reputation, so:
 To release, bump `version` in `Cargo.toml` and push a `v<version>` tag, then approve the
 `sign` job in the Actions tab. Then:
 
-1. Check the published file: in its Properties, Digital Signatures shows Los Broxas,
+1. Check the published file: in its Properties, Digital Signatures shows HYDRA SOFTWARE LTDA,
    and `gh attestation verify hydra-installer.exe --repo hydralauncher/hydra-installer`
    passes.
 2. Upload it to [VirusTotal](https://www.virustotal.com). For any engine that flags it,
