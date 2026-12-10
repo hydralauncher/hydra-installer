@@ -36,7 +36,7 @@ Requires Windows 10 or 11 (64-bit).
 - **No administrator needed**: installs for your Windows account only, with desktop and Start menu shortcuts and an entry in Installed apps
 - **Tiny and self-contained**: a single file under 1 MB, with nothing else to install
 - **Clean reinstall**: optionally move data from a previous Hydra installation to the Recycle Bin before installing, so you can still restore it
-- **Speaks your language**: English, Portuguese, Russian and Spanish, picked from your Windows settings
+- **Speaks your language**: English, Portuguese, Russian, Spanish and French, picked from your Windows settings
 - **Helpful errors**: if something goes wrong (no internet, low disk space, Hydra still open), it tells you what happened and how to fix it
 - **Runs anywhere**: works on any PC, even without a dedicated graphics card
 
