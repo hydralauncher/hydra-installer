@@ -215,17 +215,20 @@ UI changes ship in a new executable release.
 Releases are code-signed by HYDRA SOFTWARE LTDA, the name on its OV certificate from
 SSL.com, through eSigner: the key stays in SSL.com's cloud, so there is no USB token.
 The `sign` job of `.github/workflows/build-native.yml` does it, with four secrets of
-the `release` environment:
+the `release` environment. hydra-api's infrastructure code manages that environment,
+its secrets and the `v*` tag rule (`infra/pulumi/hydra/github/installer.ts`):
 
 - `ES_USERNAME` and `ES_PASSWORD`: the SSL.com account that holds the certificate.
 - `ES_CREDENTIAL_ID`: the eSigner credential ID of the certificate.
-- `ES_TOTP_SECRET`: the secret shown beside the QR code when eSigner was set up.
-  Generating a new QR code replaces it.
+- `ES_TOTP_SECRET`: the secret shown beside the QR code when eSigner was set up,
+  base64-encoded (the infrastructure code converts it from base32). Generating a new
+  QR code replaces it.
 
 Together these sign anything as HYDRA SOFTWARE LTDA, so:
 
 - The `release` environment needs a maintainer's approval for each run and accepts
-  only `v*` tags. Approve a run only for a tag you meant to release.
+  only `v*` tags, and only admins can push `v*` tags. Approve a run only for a tag
+  you meant to release.
 - The `sign` job only downloads, signs, verifies and uploads: no other code runs
   where the credentials are.
 - Every action in the workflow is pinned to a commit. Move a pin only after reading

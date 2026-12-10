@@ -18,11 +18,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "Los Broxas"
+            VALUE "CompanyName", "HYDRA SOFTWARE LTDA"
             VALUE "FileDescription", "Hydra Installer"
             VALUE "FileVersion", "@VERSION@"
             VALUE "InternalName", "hydra-installer"
-            VALUE "LegalCopyright", "Copyright © @YEAR@ Los Broxas"
+            VALUE "LegalCopyright", "Copyright © @YEAR@ HYDRA SOFTWARE LTDA"
             VALUE "OriginalFilename", "hydra-installer.exe"
             VALUE "ProductName", "Hydra Installer"
             VALUE "ProductVersion", "@VERSION@"

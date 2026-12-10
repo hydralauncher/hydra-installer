@@ -215,9 +215,10 @@ pub const APP_NAME: &str = "Hydra Neo";
 pub const APP_EXE: &str = "Hydra Neo.exe";
 /// Hydra Neo's entry in Windows' installed apps (per user).
 pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\HydraNeo";
-/// The publisher Installed apps shows, as the Electron app's setup registers
-/// it. `assets/app.rc` carries the same name as this executable's company.
-pub const PUBLISHER: &str = "Los Broxas";
+/// The publisher Installed apps shows: the company that signs the releases.
+/// `assets/app.rc` carries the same name as this executable's company. (The
+/// Electron app's setup registered "Los Broxas".)
+pub const PUBLISHER: &str = "HYDRA SOFTWARE LTDA";
 /// This installer, copied into the app folder, is what removes Hydra Neo.
 /// Neo's updater replaces only the files its releases contain, so it stays.
 pub const UNINSTALLER: &str = "Uninstall Hydra.exe";
