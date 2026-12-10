@@ -88,7 +88,13 @@ pub struct View<'a> {
     pub check_amount: f32,
     pub error_amount: f32,
 }
-const LOCALES: [PCWSTR; 5] = [w!("en-us"), w!("pt-br"), w!("ru-ru"), w!("es-es"), w!("fr-fr")];
+const LOCALES: [PCWSTR; 5] = [
+    w!("en-us"),
+    w!("pt-br"),
+    w!("ru-ru"),
+    w!("es-es"),
+    w!("fr-fr"),
+];
 pub fn tr<'a>(v: &'a serde_json::Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
