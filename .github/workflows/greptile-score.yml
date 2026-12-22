@@ -26,7 +26,6 @@ jobs:
     name: Report Greptile score
     if: github.event_name == 'workflow_dispatch' || (github.event.issue.pull_request && github.event.comment.user.login == 'greptile-apps[bot]')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
       issues: read
       pull-requests: read
@@ -60,7 +59,7 @@ jobs:
               | select(.body | contains("<!-- greptile_confidence_score:"))]
             | .[].body | @base64' | tail -n 1 | base64 -d)
 
-          score=$(grep -oP '<!-- greptile_confidence_score:\K[0-5](?= -->)' <<< "$body" | tail -n 1 || true)
+          score=$(grep -oP '<!-- greptile_confidence_score:\K[0-9]+(?= -->)' <<< "$body" | tail -n 1 || true)
           sha=$(grep -oP "Last reviewed commit: .*\(https://github\.com/$GITHUB_REPOSITORY/commit/\K[0-9a-f]{40}(?=\))" <<< "$body" | tail -n 1 || true)
           if [ -z "$score" ] || [ -z "$sha" ]; then
             echo "No Greptile score on pull request $PR yet"
