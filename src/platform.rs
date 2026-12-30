@@ -1,4 +1,5 @@
 use crate::{
+    log,
     model::{self, Event, Failure, Kind, Package},
     unzip,
 };
@@ -659,6 +660,9 @@ pub fn install(tx: Sender<Event>, cleanup: bool, cancel: Arc<AtomicBool>, cache:
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         }
+        log::open();
+        log::info("Installing");
+        let start = Instant::now();
         // What earlier runs left behind. Not before Install is clicked:
         // starting the installer changes nothing on disk.
         sweep();
@@ -674,15 +678,23 @@ pub fn install(tx: Sender<Event>, cleanup: bool, cancel: Arc<AtomicBool>, cache:
             if cleanup {
                 for dir in data_dirs().map_err(|e| Failure::new(Kind::CleanupFailed, e))? {
                     recycle(&dir)?;
+                    log::info(format_args!("Moved {} to the Recycle Bin", dir.display()));
                 }
             }
             check_cancel()?;
             let package = latest()?;
+            log::info(format_args!(
+                "The release is {}, {}",
+                package.version, package.url
+            ));
             check_cancel()?;
             // With a download at hand the interface is already on "Installing";
             // the first progress of a new download moves it back.
             let kept = match take_kept(&cache, &package.sha512) {
-                Some(kept) => kept,
+                Some(kept) => {
+                    log::info("Using the download of the last attempt");
+                    kept
+                }
                 None => download(&package, &tx, &cancel)?,
             };
             let result = (|| {
@@ -700,10 +712,17 @@ pub fn install(tx: Sender<Event>, cleanup: bool, cancel: Arc<AtomicBool>, cache:
                 // Installed either way: shortcuts and the installed-apps entry
                 // are not worth failing over.
                 for folder in shortcut_dirs() {
-                    let _ = shortcut(&app, &folder.join(format!("{APP_NAME}.lnk")));
+                    if let Err(e) = shortcut(&app, &folder.join(format!("{APP_NAME}.lnk"))) {
+                        log::warn(format_args!(
+                            "The shortcut in {} failed: {e}",
+                            folder.display()
+                        ));
+                    }
                 }
-                if let Ok(me) = std::env::current_exe() {
-                    let _ = register(&app, &me, UNINSTALL_KEY);
+                let registered = std::env::current_exe()
+                    .and_then(|uninstaller| register(&app, &uninstaller, UNINSTALL_KEY));
+                if let Err(e) = registered {
+                    log::warn(format_args!("The installed-apps entry failed: {e}"));
                 }
                 Ok(app)
             })();
@@ -722,13 +741,24 @@ pub fn install(tx: Sender<Event>, cleanup: bool, cancel: Arc<AtomicBool>, cache:
             }
             result
         })();
+        let seconds = start.elapsed().as_secs_f32();
         let event = match result {
-            Ok(app) => Event::Installed(app),
+            Ok(app) => {
+                log::info(format_args!(
+                    "Installed {} in {seconds:.1} s",
+                    app.display()
+                ));
+                Event::Installed(app)
+            }
             // A failure raised while the window is closing is just the cancellation.
             Err(e) if cancel.load(Ordering::Relaxed) => {
+                log::info(format_args!("Cancelled after {seconds:.1} s: {}", e.raw));
                 Event::Error(Failure::new(Kind::Cancelled, e.raw))
             }
-            Err(e) => Event::Error(e),
+            Err(e) => {
+                log::error(format_args!("The install failed after {seconds:.1} s: {e}"));
+                Event::Error(e)
+            }
         };
         let _ = tx.send(event);
         unsafe {
@@ -767,7 +797,9 @@ fn download(
             }
         }
     }
-    let mut last = Instant::now() - Duration::from_secs(1);
+    let start = Instant::now();
+    let mut last = start - Duration::from_secs(1);
+    let mut received = 0;
     let fetched = fetch(
         &dir,
         CancelRead {
@@ -778,12 +810,23 @@ fn download(
         &package.sha512,
         cancel,
         |n| {
+            received = n;
             if last.elapsed() >= Duration::from_millis(100) {
                 let _ = tx.send(Event::Progress(n, total));
                 last = Instant::now();
             }
         },
     );
+    log::info(format_args!(
+        "{} {received} of {} bytes in {:.1} s",
+        if fetched.is_ok() {
+            "Downloaded and verified"
+        } else {
+            "The download failed after"
+        },
+        total.map_or("unknown".into(), |n| n.to_string()),
+        start.elapsed().as_secs_f32()
+    ));
     match fetched {
         Ok(zip) => {
             let _ = tx.send(Event::Progress(total.unwrap_or(0), total));
@@ -806,8 +849,14 @@ pub fn open(tx: Sender<Event>, app: PathBuf) {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         }
         let _ = tx.send(match launch(&app) {
-            Ok(()) => Event::Finished,
-            Err(e) => Event::Error(e),
+            Ok(()) => {
+                log::info("Opened Hydra Neo");
+                Event::Finished
+            }
+            Err(e) => {
+                log::error(format_args!("Opening Hydra Neo failed: {e}"));
+                Event::Error(e)
+            }
         });
         unsafe {
             CoUninitialize();
@@ -895,6 +944,7 @@ fn deploy(
             io::ErrorKind::InvalidData => Failure::new(Kind::BadRelease, e),
             _ => disk(e),
         })?;
+        log::info("Unpacked");
         let root = app_root(&staging).ok_or_else(|| {
             Failure::new(Kind::BadRelease, format!("The release has no {APP_EXE}"))
         })?;
@@ -919,12 +969,20 @@ fn deploy(
         }
         if let Err(e) = std::fs::rename(&root, &target) {
             if replacing {
-                let _ = std::fs::rename(&previous, &target);
+                if let Err(e) = std::fs::rename(&previous, &target) {
+                    log::error(format_args!(
+                        "The previous install stays in {}: {e}",
+                        previous.display()
+                    ));
+                }
             }
             return Err(in_use(e));
         }
         if replacing {
-            let _ = std::fs::remove_dir_all(&previous);
+            log::info("Replaced the previous install");
+            if let Err(e) = std::fs::remove_dir_all(&previous) {
+                log::warn(format_args!("Deleting {} failed: {e}", previous.display()));
+            }
         }
         Ok((target.join(APP_EXE), lock))
     })();
@@ -979,7 +1037,14 @@ fn recover(programs: &Path) {
         .filter(|e| e.path().join(APP_EXE).is_file())
         .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
     if let Some(backup) = backup {
-        let _ = std::fs::rename(backup.path(), &target);
+        let from = backup.path();
+        match std::fs::rename(&from, &target) {
+            Ok(()) => log::info(format_args!(
+                "Put back {}, which an interrupted install moved aside",
+                from.display()
+            )),
+            Err(e) => log::error(format_args!("Putting back {} failed: {e}", from.display())),
+        }
     }
 }
 

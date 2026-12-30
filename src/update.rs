@@ -3,6 +3,7 @@
 //! setup: `--updated --force-run` when the user asked for the update, and
 //! `--updated /S` once the Electron app has quit with an update downloaded.
 use crate::{
+    log,
     model::{Event, Failure, Kind},
     platform::{self, Cache, APP_EXE, APP_NAME, UNINSTALL_KEY},
 };
@@ -17,7 +18,6 @@ const REPLACE_ELECTRON: &str = "--replace-electron";
 /// Set in Hydra Neo's installed-apps entry once a silent update installed a
 /// release that knows `REPLACE_ELECTRON`. An older one would open its window.
 const REPLACES_ELECTRON: &str = "ReplacesElectron";
-const ERROR_LOG: &str = "HydraInstaller-update-error.log";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -82,11 +82,19 @@ fn update() -> Result<(), Failure> {
     let installed = programs.join(APP_NAME).join(APP_EXE);
     let replaces = platform::flag(UNINSTALL_KEY, REPLACES_ELECTRON);
     let app = match next(installed.is_file(), is_open(&installed), replaces) {
-        Step::Nothing => return Ok(()),
-        Step::Replace => installed,
+        Step::Nothing => {
+            log::info("Hydra Neo is open, so nothing is updated");
+            return Ok(());
+        }
+        Step::Replace => {
+            log::info("Hydra Neo is installed, so only the Electron app is left to remove");
+            installed
+        }
         Step::Install => {
             let app = install()?;
-            let _ = platform::set_flag(UNINSTALL_KEY, REPLACES_ELECTRON);
+            if let Err(e) = platform::set_flag(UNINSTALL_KEY, REPLACES_ELECTRON) {
+                log::warn(format_args!("Marking the update as installed failed: {e}"));
+            }
             app
         }
     };
@@ -95,23 +103,19 @@ fn update() -> Result<(), Failure> {
         .current_dir(app.parent().unwrap_or(&app))
         .spawn()
         .map_err(|e| Failure::new(Kind::LaunchFailed, e))?;
+    log::info("Started Hydra Neo to remove the Electron app");
     Ok(())
-}
-
-/// Leaves the last run's failure in `log`, for support: no window shows it.
-fn record(result: &Result<(), Failure>, log: &Path) {
-    let _ = match result {
-        Ok(()) => std::fs::remove_file(log),
-        Err(failure) => std::fs::write(log, failure.to_string()),
-    };
 }
 
 /// Runs the update without a window and returns the exit code. After a failure
 /// the Electron app is untouched, and its updater runs this again the next
 /// time it quits.
 pub fn run_silent() -> i32 {
+    log::open();
     let result = update();
-    record(&result, &std::env::temp_dir().join(ERROR_LOG));
+    if let Err(failure) = &result {
+        log::error(format_args!("The update failed: {failure}"));
+    }
     result.is_err().into()
 }
 
@@ -155,21 +159,6 @@ mod tests {
     fn a_running_program_is_open() {
         assert!(is_open(&std::env::current_exe().unwrap()));
         assert!(!is_open(Path::new(r"C:\missing\Hydra Neo.exe")));
-    }
-
-    #[test]
-    fn records_the_last_failure_only() {
-        let root = platform::temporary_dir("update-log-test").unwrap();
-        let log = root.join(ERROR_LOG);
-        let failure = Failure::new(Kind::DiskFull, "os error 112");
-        record(&Err(failure), &log);
-        assert_eq!(
-            std::fs::read_to_string(&log).unwrap(),
-            "DiskFull: os error 112"
-        );
-        record(&Ok(()), &log);
-        assert!(!log.exists());
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

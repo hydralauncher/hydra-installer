@@ -181,6 +181,8 @@ pub struct Renderer {
     stroke: ID2D1StrokeStyle,
     /// Rendering on WARP: skip the bloom and draw at half rate to spare the CPU.
     software: bool,
+    /// The graphics card, for the log.
+    adapter: String,
 }
 impl Drop for Renderer {
     fn drop(&mut self) {
@@ -198,6 +200,10 @@ fn point(x: f32, y: f32) -> D2D_POINT_2F {
 impl Renderer {
     pub fn frame_ready(&self) -> HANDLE {
         self.frame_ready
+    }
+    pub fn describe(&self) -> String {
+        let how = if self.software { ", in software" } else { "" };
+        format!("{}{how}", self.adapter)
     }
     pub unsafe fn present(&self) -> Result<()> {
         self.swap
@@ -286,7 +292,9 @@ impl Renderer {
         let dxgi: IDXGIDevice = device.cast()?;
         let adapter = dxgi.GetAdapter()?;
         // Microsoft's Basic Render Driver (vendor 0x1414) is software rendering too.
-        software |= adapter.GetDesc().is_ok_and(|d| d.VendorId == 0x1414);
+        let description = adapter.GetDesc().unwrap_or_default();
+        software |= description.VendorId == 0x1414;
+        let name = String::from_utf16_lossy(&description.Description);
         let factory: IDXGIFactory2 = adapter.GetParent()?;
         let size = D2D_SIZE_U {
             width: (WIDTH * dpi / 96.).round() as u32,
@@ -498,6 +506,7 @@ impl Renderer {
             factory,
             stroke: stroke.into(),
             software,
+            adapter: name.split('\0').next().unwrap_or_default().into(),
         })
     }
     unsafe fn property<T>(effect: &ID2D1Effect, index: u32, value: &T) -> Result<()> {
