@@ -32,6 +32,8 @@ use windows::{
 const NAME: &str = "HydraInstaller.log";
 /// A log over this size becomes `HydraInstaller.old.log` when it is opened.
 const MAX_SIZE: u64 = 1024 * 1024;
+/// Room for a module's path, in UTF-16 units: about twice Windows' usual limit.
+const MODULE_PATH_LEN: usize = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Level {
@@ -213,7 +215,7 @@ unsafe fn place(address: *mut c_void) -> String {
     if found.is_err() {
         return format!("no module, at {address:?}");
     }
-    let mut name = [0u16; 512];
+    let mut name = [0u16; MODULE_PATH_LEN];
     let len = GetModuleFileNameW(module, &mut name) as usize;
     let name = String::from_utf16_lossy(&name[..len]);
     let offset = address as usize - module.0 as usize;
@@ -287,6 +289,8 @@ mod tests {
 
     const CRASH_DIR: &str = "HYDRA_INSTALLER_TEST_CRASH_DIR";
     const CRASH_KIND: &str = "HYDRA_INSTALLER_TEST_CRASH_KIND";
+    /// In the first 64 KiB, which Windows never maps: writing there crashes.
+    const UNMAPPED_ADDRESS: usize = 16;
 
     /// Not a test: the process `records_crashes` starts, to crash in it.
     #[test]
@@ -300,7 +304,7 @@ mod tests {
         info("before");
         let _held = (kind == "locked").then(|| LOG.lock().unwrap());
         if kind == "exception" {
-            unsafe { std::ptr::without_provenance_mut::<u32>(16).write_volatile(1) };
+            unsafe { std::ptr::without_provenance_mut::<u32>(UNMAPPED_ADDRESS).write_volatile(1) };
         }
         panic!("on\npurpose");
     }
