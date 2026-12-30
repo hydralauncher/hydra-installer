@@ -5,6 +5,7 @@ mod platform;
 mod render;
 mod uninstall;
 mod unzip;
+mod update;
 
 use model::{Event, Failure, Kind, Model, Phase};
 use render::{Layout, Renderer, View, HEIGHT, INTRO, PORTAL_WIDTH, WIDTH};
@@ -27,6 +28,9 @@ use windows::{
         UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
 };
+
+/// The button that installs, retries or opens the installed app.
+const INSTALL: usize = 3;
 
 struct App {
     renderer: Option<Renderer>,
@@ -62,6 +66,8 @@ struct App {
     fixed_time: Option<f32>,
     capture: Option<PathBuf>,
     closing: bool,
+    /// Started by the Electron app's updater: opens Hydra once it is installed.
+    updating: bool,
 }
 impl App {
     fn new() -> std::result::Result<Self, String> {
@@ -159,6 +165,7 @@ impl App {
                 .or(preview.as_ref().map(|_| 4.)),
             capture: arg("--capture").map(PathBuf::from),
             closing: false,
+            updating: preview.is_none() && update::Mode::of(&args).is_some(),
         })
     }
     fn hit(&self, x: f32, y: f32) -> Option<usize> {
@@ -190,9 +197,8 @@ impl App {
             0 => return 1,
             1 => return 2,
             2 => self.checked = !self.checked,
-            // 3 installs, retries or opens the installed app; 4 ("Install anyway")
-            // skips the cleanup that failed.
-            3 | 4 => {
+            // 4 ("Install anyway") skips the cleanup that failed.
+            INSTALL | 4 => {
                 if id == 4 {
                     self.checked = false;
                 }
@@ -224,6 +230,17 @@ impl App {
         }
         0
     }
+    /// Takes in what the worker reported. An update opens Hydra as soon as it
+    /// is installed, once: when that fails, the done screen offers it again.
+    fn receive(&mut self) {
+        while let Ok(event) = self.rx.try_recv() {
+            self.model.event(event);
+        }
+        if self.updating && self.model.phase == Phase::Done && !self.closing {
+            self.updating = false;
+            self.activate(INSTALL);
+        }
+    }
     /// Draws a frame. With `wait`, first waits up to that many ms for the swap chain;
     /// without, the caller already waited (the handle counts down on each wait).
     /// A failed frame drops the renderer, which the main loop then recreates.
@@ -243,9 +260,7 @@ impl App {
         }
     }
     unsafe fn draw(&mut self, hwnd: HWND) -> Result<()> {
-        while let Ok(event) = self.rx.try_recv() {
-            self.model.event(event);
-        }
+        self.receive();
         let dt = self.last_tick.elapsed().as_secs_f32().min(0.1);
         self.last_tick = Instant::now();
         let elapsed = self
@@ -467,9 +482,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM
                 true
             }
             WM_TIMER => {
-                while let Ok(event) = app.rx.try_recv() {
-                    app.model.event(event);
-                }
+                app.receive();
                 let busy = matches!(
                     app.model.phase,
                     Phase::Downloading | Phase::Installing | Phase::Opening
@@ -646,6 +659,13 @@ fn main() {
         }
         return;
     }
+    if let Some(mode) = update::Mode::of(&args) {
+        // Started in the Electron app's folder, which Hydra then removes.
+        let _ = std::env::set_current_dir(std::env::temp_dir());
+        if mode == update::Mode::Silent {
+            std::process::exit(update::run_silent());
+        }
+    }
     if let Err(e) = unsafe { run() } {
         let message = platform::wide(&e);
         unsafe {
@@ -745,6 +765,10 @@ unsafe fn run() -> std::result::Result<(), String> {
             a.renderer = Some(Renderer::new(hwnd, a.dpi, a.software).map_err(platform::err)?);
             a.start = Instant::now();
             a.last_tick = a.start;
+            // The user already asked for the update in the Electron app.
+            if a.updating {
+                a.activate(INSTALL);
+            }
         }
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = UpdateWindow(hwnd);

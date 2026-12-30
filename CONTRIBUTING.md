@@ -63,6 +63,7 @@ key.
 | `--time <seconds>` | Animation time for `--preview` |
 | `--capture <file.bmp>` | Save the previewed frame and exit |
 | `--uninstall [--quiet]` | Remove Hydra Neo (what Installed apps runs); `--quiet` shows no dialogs |
+| `--updated [/S]` | Install as an update of the Electron app (what its updater runs); `/S` shows no window |
 
 `--preview` states: `download`, `install` (unpacking), `done` (All done), `checkbox`,
 `checked`, `error` (Hydra still running) or `error-<kind>` with the kind's
@@ -85,6 +86,7 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
 | `src/platform.rs` | Networking, downloads, installing, shortcuts, cleanup and launching |
 | `src/unzip.rs` | Unpacking the release zip |
 | `src/uninstall.rs` | `--uninstall`: removing Hydra Neo |
+| `src/update.rs` | `--updated`: replacing the Electron app when its updater runs the installer |
 | `src/language.rs` | Picking the translation and its writing direction |
 | `build.rs` | Windows resources, and the table of embedded translations |
 | `assets/` | Logo and icon, embedded in the executable |
@@ -179,7 +181,17 @@ mirror the text column and the uninstall dialogs.
   skipped while an install or an uninstall holds the lock. An uninstall also removes
   `.old-*` copies, before the app itself, so none is put back afterwards; one it can't
   move stops the uninstall with the app untouched.
-- The installer starts only one program: Hydra Neo (ShellExecuteEx, from All done).
+- The Electron app (Hydra 4) can update to Hydra Neo through this installer: its
+  updater runs the executable that `latest.yml` lists in the latest release of
+  `hydralauncher/hydra`, with the arguments an NSIS setup takes. `--updated` opens the
+  window, installs at once and opens Hydra. `--updated /S`, after the user quit the
+  Electron app, shows nothing: it installs, then runs `Hydra Neo.exe --replace-electron`,
+  which removes the Electron app and exits. If something fails, the Electron app stays,
+  its updater tries again the next time it quits, and the reason is in
+  `HydraInstaller-update-error.log` in Temp. A `ReplacesElectron` value in the
+  installed-apps entry marks that this was done, so later runs download nothing.
+- The installer starts only one program: Hydra Neo (ShellExecuteEx, from All done; a
+  plain process start for `--replace-electron`).
   It never starts a copy of itself, `cmd` or any other console program, so no console
   window can appear.
 - The language follows the Windows user language, with English fallback (see
@@ -193,7 +205,7 @@ mirror the text column and the uninstall dialogs.
   topmost, so Windows and antivirus prompts can appear above it.
 - Only the release feed and the download use the network, through WinHTTP and the
   system proxy and certificate store. The UI opens offline.
-- Starting the installer changes nothing on disk; it only checks whether Neo's data
+- Starting the installer (without `--updated`) changes nothing on disk; it only checks whether Neo's data
   folders exist. Files are written, swept or recycled only once Install Hydra is
   clicked.
 - Optional cleanup sends Neo's data folder, `hydra-neo` in Roaming AppData, to the

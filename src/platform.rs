@@ -393,6 +393,50 @@ pub fn register(app: &Path, uninstaller: &Path, key: &str) -> io::Result<()> {
         result.map_err(io::Error::other)
     }
 }
+/// Sets a yes/no value in an installed-apps entry that exists.
+pub fn set_flag(key: &str, name: &str) -> io::Result<()> {
+    let (key, name) = (wide(key), wide(name));
+    unsafe {
+        let mut handle = HKEY::default();
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(key.as_ptr()),
+            0,
+            KEY_SET_VALUE,
+            &mut handle,
+        )
+        .ok()
+        .map_err(io::Error::other)?;
+        let result = RegSetValueExW(
+            handle,
+            PCWSTR(name.as_ptr()),
+            0,
+            REG_DWORD,
+            Some(&1u32.to_le_bytes()),
+        );
+        let _ = RegCloseKey(handle);
+        result.ok().map_err(io::Error::other)
+    }
+}
+/// Whether an installed-apps entry has a value `set_flag` set.
+pub fn flag(key: &str, name: &str) -> bool {
+    let (key, name) = (wide(key), wide(name));
+    let mut value = 0u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(key.as_ptr()),
+            PCWSTR(name.as_ptr()),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&mut value as *mut u32).cast()),
+            Some(&mut size),
+        )
+        .is_ok()
+            && value == 1
+    }
+}
 /// Finds a file another process holds open without delete sharing, which is
 /// what stops the shell from recycling a folder while Hydra is running.
 pub fn locked_file(dir: &Path) -> Option<PathBuf> {
