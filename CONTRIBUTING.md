@@ -186,8 +186,9 @@ mirror the text column and the uninstall dialogs.
   `hydralauncher/hydra`, with the arguments an NSIS setup takes. `--updated` opens the
   window, installs at once and opens Hydra. `--updated /S`, after the user quit the
   Electron app, shows nothing: it installs, then runs `Hydra Neo.exe --replace-electron`,
-  which removes the Electron app and exits. If something fails, the Electron app stays
-  and its updater tries again the next time it quits. A `ReplacesElectron` value in the
+  which removes the Electron app and exits. If something fails, the Electron app stays,
+  its updater tries again the next time it quits, and the reason is in
+  `HydraInstaller-update-error.log` in Temp. A `ReplacesElectron` value in the
   installed-apps entry marks that this was done, so later runs download nothing.
 - The installer starts only one program: Hydra Neo (ShellExecuteEx, from All done; a
   plain process start for `--replace-electron`).
