@@ -86,6 +86,7 @@ hydra-installer.exe --preview checkbox --lang en --time 4 --capture screenshot.b
 | `src/platform.rs` | Networking, downloads, installing, shortcuts, cleanup and launching |
 | `src/unzip.rs` | Unpacking the release zip |
 | `src/uninstall.rs` | `--uninstall`: removing Hydra Neo |
+| `src/log.rs` | The log file and crash capture |
 | `src/update.rs` | `--updated`: replacing the Electron app when its updater runs the installer |
 | `src/language.rs` | Picking the translation and its writing direction |
 | `build.rs` | Windows resources, and the table of embedded translations |
@@ -187,8 +188,8 @@ mirror the text column and the uninstall dialogs.
   window, installs at once and opens Hydra. `--updated /S`, after the user quit the
   Electron app, shows nothing: it installs, then runs `Hydra Neo.exe --replace-electron`,
   which removes the Electron app and exits. If something fails, the Electron app stays,
-  its updater tries again the next time it quits, and the reason is in
-  `HydraInstaller-update-error.log` in Temp. A `ReplacesElectron` value in the
+  its updater tries again the next time it quits, and the reason is in the log.
+  A `ReplacesElectron` value in the
   installed-apps entry marks that this was done, so later runs download nothing.
 - The installer starts only one program: Hydra Neo (ShellExecuteEx, from All done; a
   plain process start for `--replace-electron`).
@@ -207,7 +208,15 @@ mirror the text column and the uninstall dialogs.
   system proxy and certificate store. The UI opens offline.
 - Starting the installer (without `--updated`) changes nothing on disk; it only checks whether Neo's data
   folders exist. Files are written, swept or recycled only once Install Hydra is
-  clicked.
+  clicked. The log is written earlier only when something fails.
+- Every install, update and uninstall is logged to `HydraInstaller.log` in Temp
+  (`src/log.rs`), in the line format of Hydra Neo's logs: the installer and Windows
+  versions, the graphics card, each step, and every failure with its raw message.
+  Runs add to the same file; once it is over 1 MiB, the next run renames it to
+  `HydraInstaller.old.log`. Lines are held in memory until there is something to write
+  them for. Panics are logged with their place in the code, and crashes outside Rust
+  (a graphics driver, for example) with the exception code, module and offset. Nothing
+  is sent anywhere. The file can hold paths with the Windows user name.
 - Optional cleanup sends Neo's data folder, `hydra-neo` in Roaming AppData, to the
   Recycle Bin, and `hydralauncher-native` too, the folder installs the Neo betas
   started keep using. The Electron app's `hydralauncher` folder is left alone,

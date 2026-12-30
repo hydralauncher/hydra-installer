@@ -10,6 +10,7 @@
 //! `--quiet` skips every dialog (the entry's `QuietUninstallString`).
 use crate::{
     language::{tr, Locale},
+    log,
     platform::{self, wide, Lock, APP_NAME, BACKUP, LOCK_PATIENCE, UNINSTALL_KEY},
 };
 use std::{
@@ -155,6 +156,7 @@ pub fn run(args: &[String], locale: &Locale) {
     if !quiet && message(&text("confirm"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return;
     }
+    log::open();
     let running = std::env::current_exe().ok();
     // The working directory would hold the app folder open.
     let _ = std::env::set_current_dir(std::env::temp_dir());
@@ -170,6 +172,13 @@ pub fn run(args: &[String], locale: &Locale) {
         ),
         Err(e) => Err(Problem::Leftovers(e)),
     };
+    match &result {
+        Ok(()) => log::info("Uninstalled Hydra Neo"),
+        Err(Problem::InUse(e)) => log::error(format_args!("Nothing was uninstalled: {e}")),
+        Err(Problem::Leftovers(e)) => {
+            log::error(format_args!("Uninstalled, but files stayed behind: {e}"))
+        }
+    }
     if !quiet {
         match result {
             Ok(()) => message(&text("done"), MB_OK | MB_ICONINFORMATION),

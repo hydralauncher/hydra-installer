@@ -38,6 +38,7 @@ Requires Windows 10 or 11 (64-bit).
 - **Clean reinstall**: optionally move data from a previous Hydra installation to the Recycle Bin before installing, so you can still restore it
 - **Speaks your language**: every language Hydra supports, picked from your Windows settings
 - **Helpful errors**: if something goes wrong (no internet, low disk space, Hydra still open), it tells you what happened and how to fix it
+- **Keeps a log**: `%TEMP%\HydraInstaller.log` says what happened, for when you ask for help. It never leaves your PC
 - **Runs anywhere**: works on any PC, even without a dedicated graphics card
 
 ## Verify your download

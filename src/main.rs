@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod language;
+mod log;
 mod model;
 mod platform;
 mod render;
@@ -31,9 +32,12 @@ use windows::{
 
 /// The button that installs, retries or opens the installed app.
 const INSTALL: usize = 3;
+/// A frame that fails is drawn again at once, so only the first few are logged.
+const LOGGED_FRAME_FAILURES: u32 = 5;
 
 struct App {
     renderer: Option<Renderer>,
+    frame_failures: u32,
     model: Model,
     locale: language::Locale,
     previous: bool,
@@ -122,6 +126,7 @@ impl App {
         let now = Instant::now();
         Ok(Self {
             renderer: None,
+            frame_failures: 0,
             progress: model.percentage(),
             active_step: if model.phase == Phase::Ready { 0. } else { 1. },
             hover_amount: [0.; 4],
@@ -253,10 +258,13 @@ impl App {
         }
         if let Err(e) = self.draw(hwnd) {
             self.renderer = None;
-            let _ = std::fs::write(
-                std::env::temp_dir().join("HydraInstaller-render-error.log"),
-                e.to_string(),
-            );
+            self.frame_failed(e);
+        }
+    }
+    fn frame_failed(&mut self, e: Error) {
+        self.frame_failures += 1;
+        if self.frame_failures <= LOGGED_FRAME_FAILURES {
+            log::error(format_args!("Drawing the window failed: {e}"));
         }
     }
     unsafe fn draw(&mut self, hwnd: HWND) -> Result<()> {
@@ -652,10 +660,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM
 }
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    log::start(&args);
     // Windows' installed apps list runs the copy in Hydra Neo's folder this way.
     if args.iter().any(|a| a == "--uninstall") {
-        if let Ok(locale) = language::Locale::new(language::user(&args)) {
-            uninstall::run(&args, &locale);
+        match language::Locale::new(language::user(&args)) {
+            Ok(locale) => uninstall::run(&args, &locale),
+            Err(e) => log::error(format_args!("The uninstaller could not start: {e}")),
         }
         return;
     }
@@ -667,6 +677,7 @@ fn main() {
         }
     }
     if let Err(e) = unsafe { run() } {
+        log::error(format_args!("The window failed: {e}"));
         let message = platform::wide(&e);
         unsafe {
             MessageBoxW(
@@ -762,7 +773,13 @@ unsafe fn run() -> std::result::Result<(), String> {
                 (&corners as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
                 std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
             );
-            a.renderer = Some(Renderer::new(hwnd, a.dpi, a.software).map_err(platform::err)?);
+            let renderer = Renderer::new(hwnd, a.dpi, a.software).map_err(platform::err)?;
+            log::info(format_args!(
+                "Drawing with {}, language {}",
+                renderer.describe(),
+                a.locale.name().display()
+            ));
+            a.renderer = Some(renderer);
             a.start = Instant::now();
             a.last_tick = a.start;
             // The user already asked for the update in the Electron app.
@@ -797,7 +814,10 @@ unsafe fn run() -> std::result::Result<(), String> {
             let visible = !app.borrow().closing && !IsIconic(hwnd).as_bool();
             if visible && app.borrow().renderer.is_none() {
                 let mut a = app.borrow_mut();
-                a.renderer = Renderer::new(hwnd, a.dpi, a.software).ok();
+                match Renderer::new(hwnd, a.dpi, a.software) {
+                    Ok(renderer) => a.renderer = Some(renderer),
+                    Err(e) => a.frame_failed(e),
+                }
             }
             let frame = if visible {
                 app.borrow().renderer.as_ref().map(Renderer::frame_ready)
@@ -816,6 +836,7 @@ unsafe fn run() -> std::result::Result<(), String> {
         }
         drop(window);
         drop(app);
+        log::info("Closed");
         Ok(())
     })();
     CoUninitialize();
